@@ -45,13 +45,16 @@ public class PostsController : ControllerBase
     /// <param name="cancellationToken">İşlem iptal edildiğinde (request aborted) veritabanı sorgusunu güvenli şekilde sonlandıracak iptal token'ı.</param>
     /// <returns>İşlem başarılı ise sayfalama parametrelerine uyan kombin listesini (Value), başarısız ise ilgili HTTP hata kodunu döner.</returns>
     [HttpGet]
-    public async Task<IActionResult> GetPosts([FromQuery] int page = 1, [FromQuery] int pageSize = 10, CancellationToken cancellationToken = default)
+    public async Task<ActionResult<Result<PagedList<PostDto>>>> GetPosts(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
     {
         var query = new GetPostsQuery(page, pageSize);
         var result = await _mediator.Send(query, cancellationToken);
-        return ProcessResult(result);
-    }
 
+        return result;
+    }
     /// <summary>
     /// Paylaşılan bir kombinin açıklamasını günceller.
     /// </summary>

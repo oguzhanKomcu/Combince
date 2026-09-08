@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Combince.Modules.Ratings.Core.Features.Ratings.Commands.RatePost;
 
-public record RatePostCommand(Guid PostId, Guid UserId, int Score) : IRequest<Result<RatingSuccessResponse>>;
+public record RatePostCommand(Guid PostId, Guid UserId, double Score) : IRequest<Result<RatingSuccessResponse>>;
 
 public record RatingSuccessResponse(string Message, bool Success);
 
@@ -39,31 +39,34 @@ public class RatePostCommandHandler : IRequestHandler<RatePostCommand, Result<Ra
 
         if (existingRating != null)
         {
-            var alreadyRatedMessage = _messageProvider.GetMessage("UserMessages", "Ratings:AlreadyRated");
-            return Result<RatingSuccessResponse>.Failure(alreadyRatedMessage, System.Net.HttpStatusCode.BadRequest);
+            // Kullanici daha once oy vermisse puanini guncelle
+            existingRating.UpdateScore(request.Score);
         }
-
-        var newRating = new PostRating(request.PostId, request.UserId, request.Score);
-        _context.PostRatings.Add(newRating);
+        else
+        {
+            // Ilk kez oy veriyorsa yeni kayit ekle
+            var newRating = new PostRating(request.PostId, request.UserId, request.Score);
+            _context.PostRatings.Add(newRating);
+        }
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        var allRatings = await _context.PostRatings
+        var allRatingsForPost = await _context.PostRatings
             .Where(r => r.PostId == request.PostId)
             .Select(r => r.Score)
             .ToListAsync(cancellationToken);
 
-        int totalVotes = allRatings.Count;
-        double averageRating = totalVotes > 0 ? allRatings.Average() : 0;
+        int totalPostVotes = allRatingsForPost.Count;
+        double rawPostAverage = totalPostVotes > 0 ? allRatingsForPost.Average() : 0;
+        double averagePostRating = Math.Round(rawPostAverage, 1);
 
         await _eventBus.PublishAsync(new PostRatingUpdatedIntegrationEvent(
             request.PostId,
-            averageRating,
-            totalVotes
+            averagePostRating,
+            totalPostVotes
         ), cancellationToken);
 
         var successMessage = _messageProvider.GetMessage("UserMessages", "Ratings:RatingSavedSuccessfully");
-
         return Result<RatingSuccessResponse>.Success(new RatingSuccessResponse(successMessage, true));
     }
 }

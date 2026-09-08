@@ -59,6 +59,9 @@ namespace Combince.Modules.Users.Infrastructure.Migrations
                     b.Property<string>("ProfilePictureUrl")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<double>("UserScore")
+                        .HasColumnType("float");
+
                     b.Property<string>("Username")
                         .IsRequired()
                         .HasMaxLength(50)

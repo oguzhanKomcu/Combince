@@ -23,6 +23,7 @@ public class User
     public string? FullName { get; private set; }
     public string? ProfilePictureUrl { get; private set; }
     public string? Bio { get; private set; }
+    public double UserScore { get;  set; }
     public DateTime CreatedAt { get; private set; }
     public bool IsActive { get; private set; }
     public int FollowersCount { get; set; } = 0;
@@ -60,7 +61,7 @@ public class User
         var targetToken = _refreshTokens.FirstOrDefault(t => t.Token == token.Token);
         if (targetToken != null && targetToken.IsActive)
         {
-            targetToken.Revoke(); // Senin UserRefreshToken içindeki mevcut Revoke metodun
+            targetToken.Revoke(); 
         }
     }
     public void UpdatePassword(string newPasswordHash)

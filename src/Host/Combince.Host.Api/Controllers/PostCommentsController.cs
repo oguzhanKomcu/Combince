@@ -2,16 +2,21 @@
 using Combince.Modules.PostComments.Core.Features.Comments.Commands.DeleteComment;
 using Combince.Modules.PostComments.Core.Features.Comments.Commands.UpdateComment;
 using Combince.Modules.PostComments.Core.Features.Comments.Queries.GetPostComments;
-using Combince.Modules.PostComments.Core.Common; // Sadece bu modülün Result namespace'i
+using Combince.Modules.PostComments.Core.Common; 
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System;
+using System.Collections.Generic;
 using System.Net;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Combince.Modules.PostComments.Presentation.Controllers;
 
+/// <summary>
+/// Kombinlere (Post) ait yorum yapma, güncelleme, silme ve listeleme işlemlerini yönetir.
+/// </summary>
 [ApiController]
 [Route("api/posts/{postId}/comments")]
 public class PostCommentsController : ControllerBase
@@ -23,38 +28,58 @@ public class PostCommentsController : ControllerBase
         _mediator = mediator;
     }
 
+    /// <summary>
+    /// Belirtilen kombine yeni bir yorum ekler.
+    /// </summary>
     [HttpPost]
-    public async Task<IActionResult> CreateComment(Guid postId, [FromBody] CreateCommentRequest request)
+    public async Task<IActionResult> CreateComment([FromRoute] Guid postId, [FromBody] CreateCommentRequest request)
     {
         var command = new CreateCommentCommand(postId, request.UserId, request.Content);
         var result = await _mediator.Send(command);
         return ProcessResult(result);
     }
 
-    [HttpPut("{commentId}")]
-    public async Task<IActionResult> UpdateComment(Guid postId, Guid commentId, [FromBody] UpdateCommentRequest request)
+    /// <summary>
+    /// Mevcut bir yorumu günceller.
+    /// </summary>
+    [HttpPut("{commentId:guid}")]
+    public async Task<IActionResult> UpdateComment([FromRoute] Guid postId, [FromRoute] Guid commentId, [FromBody] UpdateCommentRequest request)
     {
         var command = new UpdateCommentCommand(commentId, request.UserId, request.NewContent);
         var result = await _mediator.Send(command);
         return ProcessResult(result);
     }
 
+    /// <summary>
+    /// Belirtilen kombine (Post) ait yapılmış olan tüm yorumları ters kronolojik sırayla ve sayfalama mimarisine uygun olarak getirir.
+    /// </summary>
     [HttpGet]
-    public async Task<IActionResult> GetPostComments(Guid postId, [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10)
+    public async Task<ActionResult<Result<List<CommentDto>>>> GetPostComments(
+        [FromRoute] Guid postId,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
     {
         var query = new GetPostCommentsQuery(postId, pageNumber, pageSize);
-        var result = await _mediator.Send(query);
-        return ProcessResult(result);
+        var result = await _mediator.Send(query, cancellationToken);
+
+        return result;
     }
 
-    [HttpDelete("{commentId}")]
-    public async Task<IActionResult> DeleteComment(Guid postId, Guid commentId, [FromQuery] Guid userId)
+    /// <summary>
+    /// Belirtilen yorumu sistemden siler.
+    /// </summary>
+    [HttpDelete("{commentId:guid}")]
+    public async Task<IActionResult> DeleteComment([FromRoute] Guid postId, [FromRoute] Guid commentId, [FromQuery] Guid userId)
     {
         var command = new DeleteCommentCommand(commentId, userId);
         var result = await _mediator.Send(command);
         return ProcessResult(result);
     }
 
+    /// <summary>
+    /// Servis sonuçlarını uygun HTTP durum kodlarına haritalayan merkezi metot.
+    /// </summary>
     private IActionResult ProcessResult<T>(Result<T> result)
     {
         if (result.IsSuccess)

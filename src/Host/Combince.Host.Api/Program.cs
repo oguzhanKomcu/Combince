@@ -79,4 +79,9 @@ app.UseAuthorization();
 
 app.MapControllers();
 
+if (app.Configuration.GetValue<bool>("ApplyMigrations"))
+{
+    await app.ApplyMigrationsAsync();
+}
+
 app.Run();

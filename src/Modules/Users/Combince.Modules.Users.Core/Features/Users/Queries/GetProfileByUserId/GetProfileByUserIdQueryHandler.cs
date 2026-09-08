@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using Combince.Modules.Users.Core.Abstractions;
 using Combince.Modules.Users.Core.Common;
 using MediatR;
@@ -15,7 +15,11 @@ public record UserProfileDto(
     string? FullName,
     string? Bio,
     string? ProfilePictureUrl,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    bool IsActive,
+    int FollowersCount,
+    int FollowingCount,
+    double UserScore);
 
 
 public class GetProfileByUserIdQueryHandler : IRequestHandler<GetProfileByUserIdQuery, Result<UserProfileDto>>
@@ -40,7 +44,11 @@ public class GetProfileByUserIdQueryHandler : IRequestHandler<GetProfileByUserId
                 u.FullName,
                 u.Bio,
                 u.ProfilePictureUrl,
-                u.CreatedAt
+                u.CreatedAt,
+                u.IsActive,
+                u.FollowersCount,
+                u.FollowingCount,
+                u.UserScore
             ))
             .FirstOrDefaultAsync(cancellationToken);
 

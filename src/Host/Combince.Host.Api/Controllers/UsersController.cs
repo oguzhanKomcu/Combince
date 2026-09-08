@@ -1,4 +1,4 @@
-﻿using Combince.Modules.Users.Core.Abstractions;
+using Combince.Modules.Users.Core.Abstractions;
 using Combince.Modules.Users.Core.Features.Users.Commands.LoginUser;
 using Combince.Modules.Users.Core.Features.Users.Commands.LogoutUser;
 using Combince.Modules.Users.Core.Features.Users.Commands.RegisterUser;
@@ -68,18 +68,26 @@ public class UsersController : ControllerBase
     /// </remarks>
     [Authorize]
     [HttpGet("current")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public IActionResult GetProfile()
+    public async Task<IActionResult> GetProfile(CancellationToken cancellationToken)
     {
         var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-        if (string.IsNullOrEmpty(userIdClaim))
+        if (!Guid.TryParse(userIdClaim, out var userId))
         {
             return Unauthorized("Token içinde geçerli bir kullanıcı kimliği bulunamadı.");
         }
 
-        return Ok(new { Message = "Token geçerli! Profil kapısı açıldı.", AuthenticatedUserId = Guid.Parse(userIdClaim) });
+        var query = new GetProfileByUserIdQuery(userId);
+        var result = await _mediator.Send(query, cancellationToken);
+
+        if (result.IsFailure)
+        {
+            return StatusCode((int)result.StatusCode, new { StatusCode = (int)result.StatusCode, Message = result.Error });
+        }
+
+        return Ok(result.Value);
     }
 
     [Authorize]

@@ -73,4 +73,4 @@ public class RatingsController : ControllerBase
 
 }
 
-public record RatePostRequest(Guid PostId, int Score);
+public record RatePostRequest(Guid PostId, double Score);

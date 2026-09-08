@@ -1,4 +1,5 @@
 ﻿using Combince.Modules.Social.Infrastructure.Consumers;
+using Combince.Modules.Users.Infrastructure.Messaging.Consumers;
 using Combince.Shared.Core.Abstractions;
 using Combince.Shared.Infrastructure.Messaging;
 using MassTransit;
@@ -47,6 +48,7 @@ public static class ServiceRegistration
         // 4. MassTransit In-Memory Event Bus Ayarı
         services.AddMassTransit(x =>
         {
+            x.AddConsumer<UserRatingUpdatedConsumer>();
             x.AddConsumer<UserRegisteredIntegrationConsumer>();
             x.AddConsumer<Combince.Modules.Users.Infrastructure.Consumers.UserFollowedConsumer>();
             x.AddConsumer<Combince.Modules.Users.Infrastructure.Consumers.UserUnfollowedConsumer>();

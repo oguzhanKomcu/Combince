@@ -1,0 +1,75 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: combince-db
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=CombincePassword123!
+    ports:
+      - "14333:1433"
+    volumes:
+      - mssql_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "CombincePassword123!", "-C", "-Q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  mongo:
+    image: mongo:latest
+    container_name: combince-mongo
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=combince_admin
+      - MONGO_INITDB_ROOT_PASSWORD=CombinceMongo123!
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  redis:
+    image: redis:alpine
+    container_name: combince-redis
+    command: redis-server --requirepass CombinceRedis123!
+    ports:
+      - "63791:6379"
+
+  api:
+    image: combince-host-api:latest
+    container_name: combince-host-api
+    build:
+      context: .
+      dockerfile: src/Host/Combince.Host.Api/Dockerfile
+    ports:
+      - "5041:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ApplyMigrations=true
+      - ConnectionStrings__DefaultConnection=Server=db;Database=CombinceDb;User Id=sa;Password=CombincePassword123!;TrustServerCertificate=True;
+      - ConnectionStrings__MongoConnection=mongodb://combince_admin:CombinceMongo123!@mongo:27017
+      - ConnectionStrings__RedisConnection=redis:6379,password=CombinceRedis123!,abortConnect=false
+    depends_on:
+      db:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+      redis:
+        condition: service_started
+
+  gateway:
+    image: combince-gateway:latest
+    container_name: combince-gateway
+    build:
+      context: .
+      dockerfile: src/Gateway/Combince.Gateway/Dockerfile
+    ports:
+      - "5018:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ReverseProxy__Clusters__monolith-cluster__Destinations__destination1__Address=http://api:8080
+    depends_on:
+      - api
+
+volumes:
+  mssql_data:
+  mongo_data:
