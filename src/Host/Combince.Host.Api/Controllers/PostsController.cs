@@ -1,4 +1,5 @@
-﻿using Combince.Modules.Posts.Core.Features.Posts.Commands;
+using Combince.Modules.Posts.Core.Features.Posts.Commands;
+using Combince.Modules.Posts.Core.Features.Posts.Commands.DeletePost;
 using Combince.Modules.Posts.Core.Features.Posts.Commands.UpdatePost;
 using Combince.Modules.Posts.Core.Features.Posts.Queries.GetPosts;
 using Combince.Modules.Posts.Core.Features.Queries.GetPosts;
@@ -76,6 +77,28 @@ public class PostsController : ControllerBase
         }
 
         var command = new UpdatePostCommand(postId, userId, request.Description);
+        var result = await _mediator.Send(command, cancellationToken);
+        return ProcessResult(result);
+    }
+
+    /// <summary>
+    /// Paylaşılan bir kombini sistemden pasife çeker (Soft Delete).
+    /// </summary>
+    /// <param name="postId">Silinecek postun benzersiz kimliği</param>
+    /// <param name="cancellationToken">İptal token'ı</param>
+    [HttpDelete("{postId:guid}")]
+    public async Task<IActionResult> DeletePost(
+        [FromRoute] Guid postId,
+        CancellationToken cancellationToken)
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return Unauthorized("Users:InvalidUserClaim");
+        }
+
+        var command = new DeletePostCommand(postId, userId);
         var result = await _mediator.Send(command, cancellationToken);
         return ProcessResult(result);
     }

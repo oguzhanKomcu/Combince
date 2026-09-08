@@ -1,4 +1,4 @@
-﻿using Combince.Modules.Social.Core.Abstractions;
+using Combince.Modules.Social.Core.Abstractions;
 using Combince.Modules.Social.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,6 +36,8 @@ public class SocialDbContext : DbContext, ISocialDbContext
             builder.Property(s => s.UserId).IsRequired();
             builder.Property(s => s.PostId).IsRequired();
             builder.Property(s => s.SavedAt).IsRequired();
+
+            builder.HasQueryFilter(s => s.IsActive);
         });
 
         modelBuilder.Entity<SocialUser>(builder =>

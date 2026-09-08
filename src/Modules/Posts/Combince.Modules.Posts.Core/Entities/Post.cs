@@ -1,4 +1,4 @@
-﻿namespace Combince.Modules.Posts.Core.Entities;
+namespace Combince.Modules.Posts.Core.Entities;
 
 public class Post
 {
@@ -12,6 +12,7 @@ public class Post
     public int TotalVotes { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public bool IsActive { get; private set; }
+    public DateTime? DeletedAt { get; private set; }
 
     private Post() { } // EF Core için
 
@@ -37,5 +38,11 @@ public class Post
     public void UpdateDescription(string newDescription)
     {
         Description = newDescription;
+    }
+
+    public void SoftDelete()
+    {
+        IsActive = false;
+        DeletedAt = DateTime.UtcNow;
     }
 }

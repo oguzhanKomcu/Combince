@@ -1,4 +1,4 @@
-﻿using Combince.Modules.Ratings.Core.Abstractions;
+using Combince.Modules.Ratings.Core.Abstractions;
 using Combince.Modules.Ratings.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -25,6 +25,7 @@ public class RatingsDbContext : DbContext, IRatingsDbContext
         {
             builder.HasKey(x => x.Id);
             builder.HasIndex(x => new { x.PostId, x.UserId }).IsUnique();
+            builder.HasQueryFilter(x => x.IsActive);
         });
 
         base.OnModelCreating(modelBuilder);

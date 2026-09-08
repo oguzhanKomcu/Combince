@@ -1,6 +1,8 @@
-﻿using Combince.Modules.PostComments.Core.Features.Comments.Commands.CreateComment;
+using Combince.Modules.PostComments.Core.Features.Comments.Commands.CreateComment;
 using Combince.Modules.PostComments.Core.Features.Comments.Commands.DeleteComment;
+using Combince.Modules.PostComments.Core.Features.Comments.Commands.LikeComment;
 using Combince.Modules.PostComments.Core.Features.Comments.Commands.UpdateComment;
+using Combince.Modules.PostComments.Core.Features.Comments.Queries.GetCommentReplies;
 using Combince.Modules.PostComments.Core.Features.Comments.Queries.GetPostComments;
 using Combince.Modules.PostComments.Core.Common; 
 using MediatR;
@@ -15,7 +17,7 @@ using System.Threading.Tasks;
 namespace Combince.Modules.PostComments.Presentation.Controllers;
 
 /// <summary>
-/// Kombinlere (Post) ait yorum yapma, güncelleme, silme ve listeleme işlemlerini yönetir.
+/// Kombinlere (Post) ait yorum yapma, yanıtlama, beğenme, güncelleme, silme ve listeleme işlemlerini yönetir.
 /// </summary>
 [ApiController]
 [Route("api/posts/{postId}/comments")]
@@ -29,12 +31,12 @@ public class PostCommentsController : ControllerBase
     }
 
     /// <summary>
-    /// Belirtilen kombine yeni bir yorum ekler.
+    /// Belirtilen kombine yeni bir yorum veya yoruma yanıt ekler.
     /// </summary>
     [HttpPost]
     public async Task<IActionResult> CreateComment([FromRoute] Guid postId, [FromBody] CreateCommentRequest request)
     {
-        var command = new CreateCommentCommand(postId, request.UserId, request.Content);
+        var command = new CreateCommentCommand(postId, request.UserId, request.Content, request.ParentCommentId);
         var result = await _mediator.Send(command);
         return ProcessResult(result);
     }
@@ -51,7 +53,7 @@ public class PostCommentsController : ControllerBase
     }
 
     /// <summary>
-    /// Belirtilen kombine (Post) ait yapılmış olan tüm yorumları ters kronolojik sırayla ve sayfalama mimarisine uygun olarak getirir.
+    /// Belirtilen kombine (Post) ait yapılmış olan ana yorumları ters kronolojik sırayla ve sayfalama mimarisine uygun olarak getirir.
     /// </summary>
     [HttpGet]
     public async Task<ActionResult<Result<List<CommentDto>>>> GetPostComments(
@@ -67,7 +69,52 @@ public class PostCommentsController : ControllerBase
     }
 
     /// <summary>
-    /// Belirtilen yorumu sistemden siler.
+    /// Belirtilen yorumun alt yanıtlarını (Replies) getirir.
+    /// </summary>
+    [HttpGet("{commentId:guid}/replies")]
+    public async Task<ActionResult<Result<List<CommentDto>>>> GetCommentReplies(
+        [FromRoute] Guid postId,
+        [FromRoute] Guid commentId,
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new GetCommentRepliesQuery(commentId, pageNumber, pageSize);
+        var result = await _mediator.Send(query, cancellationToken);
+
+        return result;
+    }
+
+    /// <summary>
+    /// Belirtilen yorumu beğenir.
+    /// </summary>
+    [HttpPost("{commentId:guid}/likes")]
+    public async Task<IActionResult> LikeComment(
+        [FromRoute] Guid postId,
+        [FromRoute] Guid commentId,
+        [FromBody] LikeCommentRequest request)
+    {
+        var command = new LikeCommentCommand(commentId, request.UserId);
+        var result = await _mediator.Send(command);
+        return ProcessResult(result);
+    }
+
+    /// <summary>
+    /// Belirtilen yorumun beğenisini kaldırır.
+    /// </summary>
+    [HttpDelete("{commentId:guid}/likes")]
+    public async Task<IActionResult> UnlikeComment(
+        [FromRoute] Guid postId,
+        [FromRoute] Guid commentId,
+        [FromQuery] Guid userId)
+    {
+        var command = new UnlikeCommentCommand(commentId, userId);
+        var result = await _mediator.Send(command);
+        return ProcessResult(result);
+    }
+
+    /// <summary>
+    /// Belirtilen yorumu sistemden pasife çeker (Soft Delete). Varsa alt yanıtları ve beğenileri de pasife çekilir.
     /// </summary>
     [HttpDelete("{commentId:guid}")]
     public async Task<IActionResult> DeleteComment([FromRoute] Guid postId, [FromRoute] Guid commentId, [FromQuery] Guid userId)
@@ -98,5 +145,6 @@ public class PostCommentsController : ControllerBase
     }
 }
 
-public record CreateCommentRequest(Guid UserId, string Content);
+public record CreateCommentRequest(Guid UserId, string Content, Guid? ParentCommentId = null);
 public record UpdateCommentRequest(Guid UserId, string NewContent);
+public record LikeCommentRequest(Guid UserId);

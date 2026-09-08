@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace Combince.Modules.Ratings.Core.Entities;
 
@@ -9,6 +9,8 @@ public class PostRating
     public Guid UserId { get; private set; }
     public double Score { get; private set; }
     public DateTime CreatedAt { get; private set; }
+    public bool IsActive { get; private set; }
+    public DateTime? DeletedAt { get; private set; }
 
     private PostRating() { }
 
@@ -19,10 +21,17 @@ public class PostRating
         UserId = userId;
         Score = score;
         CreatedAt = DateTime.UtcNow;
+        IsActive = true;
     }
 
     public void UpdateScore(double newScore)
     {
         Score = newScore;
+    }
+
+    public void SoftDelete()
+    {
+        IsActive = false;
+        DeletedAt = DateTime.UtcNow;
     }
 }

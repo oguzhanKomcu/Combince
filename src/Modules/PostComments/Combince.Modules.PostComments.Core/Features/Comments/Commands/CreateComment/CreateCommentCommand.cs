@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Combince.Modules.PostComments.Core.Abstractions;
@@ -6,9 +6,11 @@ using Combince.Modules.PostComments.Core.Common;
 using Combince.Modules.PostComments.Core.Entities;
 using MediatR;
 
+using Microsoft.EntityFrameworkCore;
+
 namespace Combince.Modules.PostComments.Core.Features.Comments.Commands.CreateComment;
 
-public record CreateCommentCommand(Guid PostId, Guid UserId, string Content) : IRequest<Result<CommentSuccessResponse>>;
+public record CreateCommentCommand(Guid PostId, Guid UserId, string Content, Guid? ParentCommentId = null) : IRequest<Result<CommentSuccessResponse>>;
 
 public record CommentSuccessResponse(Guid CommentId, string Message, bool Success);
 
@@ -27,7 +29,23 @@ public class CreateCommentCommandHandler : IRequestHandler<CreateCommentCommand,
 
     public async Task<Result<CommentSuccessResponse>> Handle(CreateCommentCommand request, CancellationToken cancellationToken)
     {
-        var comment = new Comment(request.PostId, request.UserId, request.Content);
+        Guid? parentCommentId = null;
+
+        if (request.ParentCommentId.HasValue)
+        {
+            var parentComment = await _context.Comments
+                .FirstOrDefaultAsync(c => c.Id == request.ParentCommentId.Value && c.PostId == request.PostId, cancellationToken);
+
+            if (parentComment == null)
+            {
+                return Result<CommentSuccessResponse>.Failure("Yanıtlanacak yorum bulunamadı.", System.Net.HttpStatusCode.NotFound);
+            }
+
+            // Instagram stili tek seviye hiyerarşi: Yanıt bir yanıta verilmişse, ana yoruma bağlanır
+            parentCommentId = parentComment.ParentCommentId ?? parentComment.Id;
+        }
+
+        var comment = new Comment(request.PostId, request.UserId, request.Content, parentCommentId);
 
         _context.Comments.Add(comment);
         await _context.SaveChangesAsync(cancellationToken);

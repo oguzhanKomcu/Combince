@@ -1,4 +1,4 @@
-﻿namespace Combince.Modules.Social.Core.Entities;
+namespace Combince.Modules.Social.Core.Entities;
 
 public class SavedPost
 {
@@ -6,6 +6,8 @@ public class SavedPost
     public Guid UserId { get; private set; }
     public Guid PostId { get; private set; }
     public DateTime SavedAt { get; private set; }
+    public bool IsActive { get; private set; }
+    public DateTime? DeletedAt { get; private set; }
 
     private SavedPost() { }
 
@@ -15,5 +17,12 @@ public class SavedPost
         UserId = userId;
         PostId = postId;
         SavedAt = DateTime.UtcNow;
+        IsActive = true;
+    }
+
+    public void SoftDelete()
+    {
+        IsActive = false;
+        DeletedAt = DateTime.UtcNow;
     }
 }

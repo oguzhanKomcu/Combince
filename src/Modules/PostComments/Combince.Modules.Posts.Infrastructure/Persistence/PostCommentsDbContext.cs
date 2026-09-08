@@ -1,4 +1,4 @@
-﻿using System.Threading;
+using System.Threading;
 using System.Threading.Tasks;
 using Combince.Modules.PostComments.Core.Abstractions;
 using Combince.Modules.PostComments.Core.Entities;
@@ -13,6 +13,7 @@ public class PostCommentsDbContext : DbContext, IPostCommentsDbContext
     }
 
     public DbSet<Comment> Comments => Set<Comment>();
+    public DbSet<CommentLike> CommentLikes => Set<CommentLike>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -34,10 +35,60 @@ public class PostCommentsDbContext : DbContext, IPostCommentsDbContext
             builder.Property(c => c.UserId)
                 .IsRequired();
 
+            builder.Property(c => c.ParentCommentId);
+
             builder.Property(c => c.CreatedAt)
                 .IsRequired();
 
             builder.Property(c => c.UpdatedAt);
+
+            builder.Property(c => c.IsActive)
+                .IsRequired();
+
+            builder.Property(c => c.DeletedAt);
+
+            builder.Property(c => c.LikeCount)
+                .HasDefaultValue(0);
+
+            builder.HasIndex(c => c.ParentCommentId);
+
+            builder.HasOne<Comment>()
+                .WithMany()
+                .HasForeignKey(c => c.ParentCommentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasQueryFilter(c => c.IsActive);
+        });
+
+        modelBuilder.Entity<CommentLike>(builder =>
+        {
+            builder.ToTable("CommentLikes", "comments");
+
+            builder.HasKey(l => l.Id);
+
+            builder.Property(l => l.CommentId)
+                .IsRequired();
+
+            builder.Property(l => l.UserId)
+                .IsRequired();
+
+            builder.Property(l => l.CreatedAt)
+                .IsRequired();
+
+            builder.Property(l => l.IsActive)
+                .IsRequired();
+
+            builder.Property(l => l.DeletedAt);
+
+            builder.HasIndex(l => new { l.CommentId, l.UserId })
+                .IsUnique();
+
+            builder.HasOne<Comment>()
+                .WithMany()
+                .HasForeignKey(l => l.CommentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasQueryFilter(l => l.IsActive);
         });
     }
 

@@ -162,3 +162,56 @@ Gönderiyi kaydedilenlerden çıkarır.
 
 ### **GET** `/api/social/saved-posts`
 Kaydedilen tüm gönderileri listeler.
+
+---
+
+## 💬 7. Post Comments, Replies & Likes (`PostComments`)
+
+### **POST** `/api/posts/{postId}/comments`
+Belirtilen gönderiye yeni bir ana yorum veya mevcut yoruma bir alt yanıt (reply) ekler.
+- **Request Body:**
+```json
+{
+  "userId": "guid",
+  "content": "Çok güzel bir kombin!",
+  "parentCommentId": null // Ana yorum ise null veya omit edin, yanıtsa üst yorumun guid'i
+}
+```
+
+### **GET** `/api/posts/{postId}/comments`
+Gönderiye ait tüm ana yorumları (`parentCommentId == null`) ters kronolojik sırayla, sayfalama, `likeCount` ve `replyCount` bilgileriyle listeler.
+- **Query Params:** `pageNumber=1&pageSize=10`
+
+### **GET** `/api/posts/{postId}/comments/{commentId}/replies`
+Belirtilen bir yoruma gelen alt yanıtları (replies) kronolojik sırayla listeler.
+- **Query Params:** `pageNumber=1&pageSize=10`
+
+### **POST** `/api/posts/{postId}/comments/{commentId}/likes`
+Yorumu beğenir (daha önce beğenip geri çekilmişse tekrar aktife alır).
+- **Request Body:**
+```json
+{
+  "userId": "guid"
+}
+```
+
+### **DELETE** `/api/posts/{postId}/comments/{commentId}/likes`
+Yorum beğenisini kaldırır (soft delete).
+- **Query Params:** `userId=guid`
+
+### **DELETE** `/api/posts/{postId}/comments/{commentId}`
+Yorumu pasife çeker (soft delete). Yoruma ait alt yanıtlar ve tüm beğeniler zincirleme olarak pasife alınır.
+- **Query Params:** `userId=guid`
+
+---
+
+## 🗑️ 8. Post Soft Deletion (`Posts`)
+
+### **DELETE** `/api/posts/{postId}`
+Gönderiyi soft delete ile pasife çeker. Arka planda MassTransit event bus üzerinden:
+- Posta ait tüm yorumlar ve yorum beğenileri,
+- Posta ait tüm oylar (ratings),
+- Postu kaydeden kullanıcıların kayıtları (`SavedPosts`),
+otomatik olarak pasife çekilir.
+- **Headers:** `Authorization: Bearer <JWT>`
+

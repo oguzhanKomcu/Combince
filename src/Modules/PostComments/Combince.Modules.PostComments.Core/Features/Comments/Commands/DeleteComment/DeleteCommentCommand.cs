@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Combince.Modules.PostComments.Core.Abstractions;
@@ -49,7 +49,29 @@ public class DeleteCommentCommandHandler : IRequestHandler<DeleteCommentCommand,
             return Result<CommentDeleteSuccessResponse>.Failure(notFoundMessage, System.Net.HttpStatusCode.NotFound);
         }
 
-        _context.Comments.Remove(comment);
+        comment.SoftDelete();
+
+        // 1. Varsa alt yanıtları pasife çek
+        var replies = await _context.Comments
+            .Where(c => c.ParentCommentId == comment.Id)
+            .ToListAsync(cancellationToken);
+
+        foreach (var reply in replies)
+        {
+            reply.SoftDelete();
+        }
+
+        // 2. Yorum ve yanıtlarının beğenilerini pasife çek
+        var targetCommentIds = replies.Select(r => r.Id).Append(comment.Id).ToList();
+        var likes = await _context.CommentLikes
+            .Where(l => targetCommentIds.Contains(l.CommentId))
+            .ToListAsync(cancellationToken);
+
+        foreach (var like in likes)
+        {
+            like.SoftDelete();
+        }
+
         await _context.SaveChangesAsync(cancellationToken);
 
         var successMessage = _messageProvider.GetMessage("UserMessages", "PostCommentsMessages:CommentDeletedSuccessfully");
