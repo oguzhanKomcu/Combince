@@ -41,6 +41,28 @@ public static class BusinessRules
         public const int MaxPageSize = 50;
     }
 
+    public static class Leaderboard
+    {
+        public const int MaxLimit = 50;
+        /// <summary>Listeye girmek için gereken en az oy.</summary>
+        public const int MinVotes = 2;
+        /// <summary>Bayes güven eşiği: bu kadar oya ulaşan gönderinin kendi ortalaması yarı ağırlık kazanır.</summary>
+        public const int Confidence = 5;
+        /// <summary>Ön kabul puanı: 1–10 ölçeğinin ortası.</summary>
+        public const double Prior = 5.5;
+        public const int CacheSeconds = 60;
+    }
+
+    public static class Themes
+    {
+        /// <summary>Haftanın kazananı olmak için gereken en az oy (sıralamayla aynı).</summary>
+        public const int MinVotes = Leaderboard.MinVotes;
+        /// <summary>Tema sayfasında gösterilen en fazla gönderi.</summary>
+        public const int MaxEntries = 30;
+        /// <summary>Kazananı seçilmemiş geçmiş haftalar için geriye kaç hafta bakılır.</summary>
+        public const int FinalizeLookbackWeeks = 4;
+    }
+
     public static class RateLimits
     {
         public const string Uploads = "uploads";     // 10 yükleme / 10 dk

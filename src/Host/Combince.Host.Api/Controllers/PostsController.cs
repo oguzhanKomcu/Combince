@@ -4,6 +4,8 @@ using Combince.Modules.Posts.Core.Features.Posts.Commands;
 using Combince.Modules.Posts.Core.Features.Posts.Commands.DeletePost;
 using Combince.Modules.Posts.Core.Features.Posts.Commands.UpdatePost;
 using Combince.Modules.Posts.Core.Features.Queries.GetPosts;
+using Combince.Modules.Posts.Core.Features.Queries.Leaderboard;
+using Combince.Modules.Posts.Core.Features.Themes;
 using Combince.Shared.Core.Contracts;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -101,12 +103,31 @@ public class PostsController : ApiControllerBase
     /// </summary>
     [HttpGet("leaderboard")]
     public async Task<IActionResult> GetLeaderboard(
-        [FromQuery] Combince.Modules.Posts.Core.Features.Queries.Leaderboard.LeaderboardPeriod period = Combince.Modules.Posts.Core.Features.Queries.Leaderboard.LeaderboardPeriod.Day,
+        [FromQuery] LeaderboardPeriod period = LeaderboardPeriod.Day,
         [FromQuery] PostAudience? audience = null,
         [FromQuery] int limit = 20,
         CancellationToken cancellationToken = default)
     {
-        var result = await _mediator.Send(new Combince.Modules.Posts.Core.Features.Queries.Leaderboard.GetLeaderboardQuery(period, audience, limit, CurrentUserId), cancellationToken);
+        var result = await _mediator.Send(new GetLeaderboardQuery(period, audience, limit, CurrentUserId), cancellationToken);
+        return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
+    }
+
+    /// <summary>
+    /// Bu haftanın teması: etiketi, bitiş anı, katılımcıların sıralaması (genel sıralamayla aynı kural) ve
+    /// geçen haftanın kazananı. Temaya katılmak = hafta içinde gönderiye temanın etiketini eklemek.
+    /// </summary>
+    [HttpGet("themes/current")]
+    public async Task<IActionResult> GetCurrentTheme(CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new GetCurrentThemeQuery(CurrentUserId), cancellationToken);
+        return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
+    }
+
+    /// <summary>Kullanıcının kazandığı haftalık tema rozetleri (en yeni önce).</summary>
+    [HttpGet("themes/badges/{userId:guid}")]
+    public async Task<IActionResult> GetThemeBadges([FromRoute] Guid userId, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new GetUserThemeBadgesQuery(userId), cancellationToken);
         return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
     }
 

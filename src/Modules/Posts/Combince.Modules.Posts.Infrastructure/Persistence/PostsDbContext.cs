@@ -12,6 +12,7 @@ public class PostsDbContext : DbContext, IPostsDbContext
 
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<PostTag> PostTags => Set<PostTag>();
+    public DbSet<WeeklyThemeResult> ThemeResults => Set<WeeklyThemeResult>();
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
@@ -62,6 +63,16 @@ public class PostsDbContext : DbContext, IPostsDbContext
             // Gönderi değişince/silinince satırlarını bulmak için
             entity.HasIndex(e => e.PostId).HasDatabaseName("IX_PostTags_Post");
             entity.HasOne<Post>().WithMany().HasForeignKey(e => e.PostId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<WeeklyThemeResult>(entity =>
+        {
+            // Haftada tek satır: PK aynı haftanın iki kez kapanmasını (çift rozet) veritabanı seviyesinde engeller
+            entity.HasKey(e => e.WeekStart);
+            entity.Property(e => e.Tag).HasMaxLength(30);
+            entity.Property(e => e.WinnerThumbnailUrl).HasMaxLength(512);
+            // Profil rozetleri: kullanıcının kazandığı haftalar, en yeni önce
+            entity.HasIndex(e => new { e.WinnerUserId, e.WeekStart }).HasDatabaseName("IX_ThemeResults_Winner");
         });
 
         base.OnModelCreating(modelBuilder);

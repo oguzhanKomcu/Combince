@@ -2,6 +2,8 @@ using Combince.Shared.Messaging;
 using Combince.Modules.Posts.Core.Abstractions;
 using Combince.Modules.Posts.Core.Features.Posts.Commands;
 using Combince.Modules.Posts.Core.Features.Posts.Queries.GetPosts;
+using Combince.Modules.Posts.Core.Features.Themes;
+using Combince.Modules.Posts.Infrastructure.Themes;
 using Combince.Modules.Posts.Infrastructure.Media;
 using Combince.Modules.Posts.Infrastructure.Persistence;
 using Combince.Modules.Posts.Infrastructure.Services;
@@ -29,6 +31,10 @@ public static class PostsModuleExtensions
         services.AddScoped<IMediaUrlBuilder, MediaUrlBuilder>();
         services.AddScoped<PostDtoEnricher>();
         services.AddScoped<IPostLookup, PostLookup>();
+        services.AddScoped<WeeklyThemeFinalizer>();
+        services.AddScoped<ThemeResultMapper>();
+        // Biten haftanın kazananını (rozet) kimse uygulamayı açmasa da zamanında seçer
+        services.AddHostedService<WeeklyThemeFinalizerService>();
         services.AddSingleton<ILocalizedMessageProvider, JsonMessageProvider>();
         services.AddValidatorsFromAssembly(typeof(CreatePostCommand).Assembly);
 

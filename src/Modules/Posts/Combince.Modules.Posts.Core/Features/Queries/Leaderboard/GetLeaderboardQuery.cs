@@ -5,6 +5,7 @@ using Combince.Modules.Posts.Core.Features.Queries.GetPosts;
 using Combince.Modules.Posts.Core.Common;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Combince.Shared.Core.Contracts;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Combince.Modules.Posts.Core.Features.Queries.Leaderboard;
@@ -54,12 +55,9 @@ public record GetLeaderboardQuery(
 /// </summary>
 public class GetLeaderboardQueryHandler : IRequestHandler<GetLeaderboardQuery, Result<LeaderboardDto>>
 {
-    public const int MaxLimit = 50;
-    /// <summary>Bayes güven eşiği: bu kadar oya ulaşan gönderinin kendi ortalaması yarı ağırlık kazanır.</summary>
-    public const int Confidence = 5;
-    public const int MinVotes = 2;
-    /// <summary>Ön kabul puanı: 1–10 ölçeğinin ortası.</summary>
-    public const double Prior = 5.5;
+    // Limitler ve puanlama sabitleri: BusinessRules.Leaderboard (frontend kurallarıyla aynı yerde)
+    public const int MaxLimit = BusinessRules.Leaderboard.MaxLimit;
+    public const int MinVotes = BusinessRules.Leaderboard.MinVotes;
 
     private static readonly TimeZoneInfo Turkey = ResolveTurkeyTimeZone();
 
@@ -88,26 +86,8 @@ public class GetLeaderboardQueryHandler : IRequestHandler<GetLeaderboardQuery, R
             else if (request.Audience == PostAudience.Unisex)
                 posts = posts.Where(p => p.Audience == PostAudience.Unisex);
 
-            const double m = Confidence;
-            const double prior = Prior;
-
-            var rows = await posts
-                .Where(p => p.TotalVotes >= MinVotes)
-                .Select(p => new
-                {
-                    p.Id,
-                    p.TotalVotes,
-                    p.CreatedAt,
-                    Score = (p.TotalVotes * p.AverageRating + m * prior) / (p.TotalVotes + m)
-                })
-                .OrderByDescending(x => x.Score)
-                .ThenByDescending(x => x.TotalVotes)
-                .ThenBy(x => x.CreatedAt)
-                .Take(limit)
-                .ToListAsync(cancellationToken);
-
-            ranked = rows.Select(r => (r.Id, Math.Round(r.Score, 2))).ToList();
-            _cache.Set(key, ranked, TimeSpan.FromSeconds(60));
+            ranked = await LeaderboardRanking.RankAsync(posts, limit, cancellationToken);
+            _cache.Set(key, ranked, TimeSpan.FromSeconds(BusinessRules.Leaderboard.CacheSeconds));
         }
 
         var entries = new List<LeaderboardEntryDto>();

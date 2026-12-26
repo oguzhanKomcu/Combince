@@ -135,6 +135,46 @@ namespace Combince.Modules.Posts.Infrastructure.Migrations
                     b.ToTable("PostTags", "posts");
                 });
 
+            modelBuilder.Entity("Combince.Modules.Posts.Core.Entities.WeeklyThemeResult", b =>
+                {
+                    b.Property<DateTime>("WeekStart")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EntryCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Tag")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<double>("WinnerAverage")
+                        .HasColumnType("float");
+
+                    b.Property<Guid?>("WinnerPostId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("WinnerThumbnailUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid?>("WinnerUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("WinnerVotes")
+                        .HasColumnType("int");
+
+                    b.HasKey("WeekStart");
+
+                    b.HasIndex("WinnerUserId", "WeekStart")
+                        .HasDatabaseName("IX_ThemeResults_Winner");
+
+                    b.ToTable("ThemeResults", "posts");
+                });
+
             modelBuilder.Entity("Combince.Shared.Core.Messaging.InboxMessage", b =>
                 {
                     b.Property<Guid>("MessageId")
