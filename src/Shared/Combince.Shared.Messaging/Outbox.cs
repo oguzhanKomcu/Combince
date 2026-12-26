@@ -235,9 +235,11 @@ public static class Inbox
         var messageId = context.MessageId;
         if (messageId == null)
         {
-            // Outbox dışından (ör. test) yayınlanmış, kimliksiz mesaj: koruma yapılamaz, doğrudan işle
+            // Outbox dışından (ör. test) yayınlanmış, kimliksiz mesaj: tekrar koruması yapılamaz, yine de tek transaction'da işle
+            await using var plain = await db.Database.BeginTransactionAsync(ct);
             await work(ct);
             await db.SaveChangesAsync(ct);
+            await plain.CommitAsync(ct);
             return;
         }
 
@@ -253,6 +255,34 @@ public static class Inbox
         // Eşzamanlı iki teslimden ikincisi burada PK ihlaliyle düşer, transaction geri alınır, yeniden denemede yukarıdaki kontrol onu eler
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+    }
+}
+
+/// <summary>
+/// Aynı kaynağı hesaplayan tüketicileri sıraya sokar (SQL Server sp_getapplock, transaction'a bağlı).
+/// Örnek: bir kullanıcının iki kombinine aynı anda oy gelirse iki tüketici profil skorunu paralel hesaplar;
+/// biri diğerinin henüz yazılmamış değerini görmez ve daha geç damgalı ama eksik bir skor yayınlar.
+/// Kilit, ikincinin birincinin commit'ini beklemesini sağlar. Kilit transaction bitince kendiliğinden bırakılır.
+/// </summary>
+public static class ResourceLock
+{
+    public static async Task AcquireAsync(DbContext db, string resource, CancellationToken ct, int timeoutMs = 15000)
+    {
+        if (db.Database.CurrentTransaction == null)
+            throw new InvalidOperationException("ResourceLock bir transaction içinde alınmalı.");
+        if (resource.Length > 255) resource = resource[..255];
+
+        var result = new Microsoft.Data.SqlClient.SqlParameter("@result", System.Data.SqlDbType.Int) { Direction = System.Data.ParameterDirection.Output };
+        await db.Database.ExecuteSqlRawAsync(
+            "EXEC @result = sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = @timeout",
+            new object[]
+            {
+                result,
+                new Microsoft.Data.SqlClient.SqlParameter("@resource", resource),
+                new Microsoft.Data.SqlClient.SqlParameter("@timeout", timeoutMs)
+            }, ct);
+        if (result.Value is int code && code < 0)
+            throw new TimeoutException($"'{resource}' kilidi alınamadı (kod {code}); mesaj yeniden denenecek.");
     }
 }
 
