@@ -51,6 +51,7 @@ public class PostCommentsDbContext : DbContext, IPostCommentsDbContext
                 .HasDefaultValue(0);
 
             builder.HasIndex(c => c.ParentCommentId);
+            builder.HasIndex(c => new { c.PostId, c.ParentCommentId, c.IsActive, c.CreatedAt }).HasDatabaseName("IX_Comments_Post_Listing");
 
             builder.HasOne<Comment>()
                 .WithMany()

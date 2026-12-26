@@ -1,6 +1,11 @@
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 WORKDIR /app
 EXPOSE 8080
+# ffmpeg: video süre/boyut okuma, faststart düzenleme ve kapak görseli; libfontconfig: SkiaSharp
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libfontconfig1 && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /app/media && chown -R $APP_UID /app/media
+USER $APP_UID
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src

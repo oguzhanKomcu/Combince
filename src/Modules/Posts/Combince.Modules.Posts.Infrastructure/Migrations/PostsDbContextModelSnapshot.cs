@@ -29,6 +29,9 @@ namespace Combince.Modules.Posts.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("Audience")
+                        .HasColumnType("int");
+
                     b.Property<double>("AverageRating")
                         .HasColumnType("float");
 
@@ -40,7 +43,11 @@ namespace Combince.Modules.Posts.Infrastructure.Migrations
 
                     b.Property<string>("Description")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(2200)
+                        .HasColumnType("nvarchar(2200)");
+
+                    b.Property<double?>("DurationSeconds")
+                        .HasColumnType("float");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -48,21 +55,48 @@ namespace Combince.Modules.Posts.Infrastructure.Migrations
                     b.Property<bool>("IsVideo")
                         .HasColumnType("bit");
 
+                    b.Property<int>("MediaHeight")
+                        .HasColumnType("int");
+
                     b.Property<string>("MediaUrl")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<int>("MediaWidth")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PlaceholderColor")
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)");
 
                     b.Property<string>("Tags")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ThumbnailUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
                     b.Property<int>("TotalVotes")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("IsActive", "CreatedAt")
+                        .HasDatabaseName("IX_Posts_Feed");
+
+                    b.HasIndex("IsActive", "Audience", "CreatedAt")
+                        .HasDatabaseName("IX_Posts_Feed_Audience");
+
+                    b.HasIndex("UserId", "IsActive", "CreatedAt")
+                        .HasDatabaseName("IX_Posts_Author");
 
                     b.ToTable("Posts", "posts");
                 });

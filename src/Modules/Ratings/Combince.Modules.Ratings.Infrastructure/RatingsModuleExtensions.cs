@@ -21,7 +21,8 @@ public static class RatingsModuleExtensions
         });
         services.AddSingleton<ILocalizedMessageProvider, JsonMessageProvider>();
         services.AddScoped<IRatingsDbContext>(provider => provider.GetRequiredService<RatingsDbContext>());
-        services.AddTransient<IRequestHandler<RatePostCommand, Result<RatingSuccessResponse>>, RatePostCommandHandler>();
+        services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(RatePostCommand).Assembly));
+        services.AddScoped<Combince.Shared.Core.Contracts.IUserRatingLookup, Services.UserRatingLookup>();
         services.AddValidatorsFromAssembly(typeof(RatePostCommand).Assembly);
 
         return services;

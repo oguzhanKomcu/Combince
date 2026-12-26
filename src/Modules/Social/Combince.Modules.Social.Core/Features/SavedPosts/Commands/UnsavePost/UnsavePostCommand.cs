@@ -36,8 +36,8 @@ public class UnsavePostCommandHandler : IRequestHandler<UnsavePostCommand, Resul
 
         if (savedPost == null)
         {
-            var notFoundMsg = _messageProvider.GetUserMessage("Social:SavedPostNotFound");
-            return Result<Unit>.Failure(notFoundMsg, HttpStatusCode.NotFound);
+            // Kural: kaldırma idempotenttir
+            return Result<Unit>.Success(Unit.Value);
         }
 
         _context.SavedPosts.Remove(savedPost);

@@ -44,6 +44,9 @@ namespace Combince.Modules.Ratings.Infrastructure.Migrations
                     b.Property<double>("Score")
                         .HasColumnType("float");
 
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 

@@ -28,11 +28,9 @@ public static class PostCommentsModuleExtensions
 
         services.AddSingleton<ILocalizedMessageProvider, JsonMessageProvider>();
 
-        services.AddTransient<IRequestHandler<CreateCommentCommand, Result<CommentSuccessResponse>>, CreateCommentCommandHandler>();
-        services.AddTransient<IRequestHandler<UpdateCommentCommand, Result<CommentUpdateSuccessResponse>>, UpdateCommentCommandHandler>();
-        services.AddTransient<IRequestHandler<DeleteCommentCommand, Result<CommentDeleteSuccessResponse>>, DeleteCommentCommandHandler>();
-        services.AddTransient<IRequestHandler<GetPostCommentsQuery, Result<List<CommentDto>>>, GetPostCommentsQueryHandler>();
 
+        services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(CreateCommentCommand).Assembly));
+        services.AddScoped<Combince.Shared.Core.Contracts.ICommentCountLookup, Services.CommentCountLookup>();
         services.AddValidatorsFromAssembly(typeof(CreateCommentCommand).Assembly);
 
         return services;

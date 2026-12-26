@@ -35,4 +35,7 @@
     <Project Path="src/Shared/Combince.Shared.Core/Combince.Shared.Core.csproj" Id="da216ed8-2312-4ccf-8e87-86ef7e941ea4" />
     <Project Path="src/Shared/Combince.Shared.Infrastructure/Combince.Shared.Infrastructure.csproj" Id="427def84-f801-4bdc-a9c9-343b8ccd7a71" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Combince.Api.Tests/Combince.Api.Tests.csproj" />
+  </Folder>
 </Solution>

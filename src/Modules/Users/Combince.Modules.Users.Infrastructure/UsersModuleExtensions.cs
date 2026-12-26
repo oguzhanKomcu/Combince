@@ -25,6 +25,7 @@ public static class UsersModuleExtensions
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddSingleton<ILocalizedMessageProvider, JsonMessageProvider>();
         services.AddScoped<IUserValidationService, UserValidationService>();
+        services.AddScoped<Combince.Shared.Core.Contracts.IUserSummaryLookup, Services.UserSummaryLookup>();
 
         services.AddMediatR(cfg =>
         {

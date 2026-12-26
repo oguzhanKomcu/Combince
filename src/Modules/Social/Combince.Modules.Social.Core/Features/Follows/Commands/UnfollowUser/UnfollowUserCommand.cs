@@ -57,8 +57,8 @@ public class UnfollowUserCommandHandler : IRequestHandler<UnfollowUserCommand, R
 
         if (follow == null)
         {
-            var notFollowingMsg = _messageProvider.GetUserMessage("Social:NotFollowingThisUser");
-            return Result<UnfollowUserResponse>.Failure(notFollowingMsg, HttpStatusCode.BadRequest);
+            // Kural: takipten çıkma idempotenttir (zaten takip etmiyorsa da başarı)
+            return Result<UnfollowUserResponse>.Success(new UnfollowUserResponse(true));
         }
 
         _context.Follows.Remove(follow);

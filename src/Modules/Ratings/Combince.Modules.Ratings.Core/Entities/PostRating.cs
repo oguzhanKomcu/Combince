@@ -9,6 +9,7 @@ public class PostRating
     public Guid UserId { get; private set; }
     public double Score { get; private set; }
     public DateTime CreatedAt { get; private set; }
+    public DateTime? UpdatedAt { get; private set; }
     public bool IsActive { get; private set; }
     public DateTime? DeletedAt { get; private set; }
 
@@ -27,6 +28,15 @@ public class PostRating
     public void UpdateScore(double newScore)
     {
         Score = newScore;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>Daha önce geri çekilmiş bir oyu yeni puanla tekrar aktifleştirir (unique index çakışmasını önler).</summary>
+    public void Reactivate(double newScore)
+    {
+        IsActive = true;
+        DeletedAt = null;
+        UpdateScore(newScore);
     }
 
     public void SoftDelete()

@@ -24,6 +24,7 @@ public static class SocialModuleExtensions
 
         services.AddScoped<ISocialDbContext>(provider => provider.GetRequiredService<SocialDbContext>());
         services.AddSingleton<ILocalizedMessageProvider, JsonMessageProvider>();
+        services.AddScoped<Combince.Shared.Core.Contracts.ISavedPostLookup, Services.SavedPostLookup>();
 
         services.AddMediatR(cfg =>
         {

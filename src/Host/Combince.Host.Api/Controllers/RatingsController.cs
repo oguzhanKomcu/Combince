@@ -1,76 +1,48 @@
-﻿using Combince.Modules.Ratings.Core.Features.Ratings.Commands.RatePost;
-using Combince.Modules.Ratings.Core.Common; // Ratings modülünün kendi Result namespace'i
+using Combince.Modules.Ratings.Core.Features.Ratings.Commands.RatePost;
+using Combince.Modules.Ratings.Core.Features.Ratings.Commands.RemoveRating;
+using Combince.Modules.Ratings.Core.Features.Ratings.Queries.GetRatingSummary;
+using Combince.Shared.Core.Contracts;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using System;
-using System.Net;
-using System.Security.Claims;
-using System.Threading;
-using System.Threading.Tasks;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Combince.Host.Api.Controllers;
 
-[Authorize]
+public record RatePostRequest(Guid PostId, double Score);
+
 [ApiController]
 [Route("api/ratings")]
-public class RatingsController : ControllerBase
+public class RatingsController : ApiControllerBase
 {
     private readonly IMediator _mediator;
+    public RatingsController(IMediator mediator) => _mediator = mediator;
 
-    public RatingsController(IMediator mediator)
-    {
-        _mediator = mediator;
-    }
-
-    /// <summary>
-    /// Bir kombine puan verir veya mevcut puanı günceller.
-    /// </summary>
-    /// <param name="request">Puanlanacak postun kimliği ve skor değerini barındıran istek modeli.</param>
-    /// <param name="cancellationToken">İşlem iptal edildiğinde asenkron akışı sonlandıracak iptal token'ı.</param>
+    /// <summary>Kombine 1–10 arası (0.5 adımlı) puan verir veya puanını günceller. Kendi kombinine puan verilemez.</summary>
+    [Authorize]
     [HttpPost]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [EnableRateLimiting(BusinessRules.RateLimits.Writes)]
     public async Task<IActionResult> RatePost([FromBody] RatePostRequest request, CancellationToken cancellationToken)
     {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (!Guid.TryParse(userIdClaim, out var userId))
-        {
-            return Unauthorized("Users:InvalidUserClaim");
-        }
-
-        var command = new RatePostCommand(request.PostId, userId, request.Score);
-        var result = await _mediator.Send(command, cancellationToken);
-        return ProcessResult(result);
+        var result = await _mediator.Send(new RatePostCommand(request.PostId, RequiredUserId, request.Score), cancellationToken);
+        return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
     }
 
-    /// <summary>
-    /// Geriye generic bir veri modeli (Value) dönen Result sonuçlarını işler.
-    /// </summary>
-    private IActionResult ProcessResult<T>(Result<T> result)
+    /// <summary>Verilen puanı geri çeker.</summary>
+    [Authorize]
+    [HttpDelete("{postId:guid}")]
+    [EnableRateLimiting(BusinessRules.RateLimits.Writes)]
+    public async Task<IActionResult> RemoveRating([FromRoute] Guid postId, CancellationToken cancellationToken)
     {
-        if (result.IsSuccess)
-        {
-            if (result.Value is bool || result.Value == null)
-            {
-                return Ok();
-            }
-            return Ok(result.Value);
-        }
-
-        return result.StatusCode switch
-        {
-            HttpStatusCode.NotFound => NotFound(result.Error),
-            HttpStatusCode.BadRequest => BadRequest(result.Error),
-            HttpStatusCode.Unauthorized => Unauthorized(result.Error),
-            HttpStatusCode.Forbidden => Forbid(),
-            _ => StatusCode((int)result.StatusCode, result.Error)
-        };
+        var result = await _mediator.Send(new RemoveRatingCommand(postId, RequiredUserId), cancellationToken);
+        return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
     }
 
+    /// <summary>Ortalama, oy sayısı, 1–10 dağılımı ve (giriş yapılmışsa) kullanıcının puanı.</summary>
+    [HttpGet("{postId:guid}/summary")]
+    public async Task<IActionResult> GetSummary([FromRoute] Guid postId, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new GetRatingSummaryQuery(postId, CurrentUserId), cancellationToken);
+        return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
+    }
 }
-
-public record RatePostRequest(Guid PostId, double Score);

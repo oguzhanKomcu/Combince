@@ -56,11 +56,16 @@ public class FollowUserCommandHandler : IRequestHandler<FollowUserCommand, Resul
         bool isAlreadyFollowing = await _context.Follows
             .AnyAsync(f => f.FollowerId == request.FollowerId && f.FollowingId == request.FollowingId, cancellationToken);
 
+        // Kural: takip idempotenttir (çift dokunma hata üretmez)
         if (isAlreadyFollowing)
         {
-            var alreadyFollowingMsg = _messageProvider.GetUserMessage("Social:AlreadyFollowingThisUser");
-            return Result<FollowUserResponse>.Failure(alreadyFollowingMsg, HttpStatusCode.BadRequest);
+            var existingId = await _context.Follows.Where(f => f.FollowerId == request.FollowerId && f.FollowingId == request.FollowingId).Select(f => f.Id).FirstAsync(cancellationToken);
+            return Result<FollowUserResponse>.Success(new FollowUserResponse(existingId));
         }
+
+        // Kural: takip edilecek kullanıcı sistemde olmalı
+        if (!await _context.SocialUsers.AnyAsync(u => u.UserId == request.FollowingId, cancellationToken))
+            return Result<FollowUserResponse>.Failure("Takip edilmek istenen kullanıcı bulunamadı.", HttpStatusCode.NotFound);
 
         var follow = new Follow(request.FollowerId, request.FollowingId);
 

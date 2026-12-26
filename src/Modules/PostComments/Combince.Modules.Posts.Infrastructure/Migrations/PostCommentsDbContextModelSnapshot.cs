@@ -63,6 +63,9 @@ namespace Combince.Modules.PostComments.Infrastructure.Migrations
 
                     b.HasIndex("ParentCommentId");
 
+                    b.HasIndex("PostId", "ParentCommentId", "IsActive", "CreatedAt")
+                        .HasDatabaseName("IX_Comments_Post_Listing");
+
                     b.ToTable("Comments", "comments");
                 });
 

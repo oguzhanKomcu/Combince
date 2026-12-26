@@ -48,6 +48,11 @@ services:
       - ConnectionStrings__DefaultConnection=Server=db;Database=CombinceDb;User Id=sa;Password=CombincePassword123!;TrustServerCertificate=True;
       - ConnectionStrings__MongoConnection=mongodb://combince_admin:CombinceMongo123!@mongo:27017
       - ConnectionStrings__RedisConnection=redis:6379,password=CombinceRedis123!,abortConnect=false
+      - Media__RootPath=/app/media
+      # Mobil emülatörün erişeceği adres (gerekirse CDN adresi)
+      - Media__PublicBaseUrl=http://localhost:5041
+    volumes:
+      - media_data:/app/media
     depends_on:
       db:
         condition: service_healthy

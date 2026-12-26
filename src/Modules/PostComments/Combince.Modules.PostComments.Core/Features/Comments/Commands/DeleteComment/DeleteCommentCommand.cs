@@ -1,8 +1,7 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
+using System.Net;
 using Combince.Modules.PostComments.Core.Abstractions;
 using Combince.Modules.PostComments.Core.Common;
+using Combince.Shared.Core.Contracts;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -10,17 +9,15 @@ using Microsoft.EntityFrameworkCore;
 namespace Combince.Modules.PostComments.Core.Features.Comments.Commands.DeleteComment;
 
 public record CommentDeleteSuccessResponse(string Message, bool Success);
-public record DeleteCommentCommand(Guid CommentId, Guid UserId) : IRequest<Result<CommentDeleteSuccessResponse>>;
+public record DeleteCommentCommand(Guid CommentId, Guid UserId, Guid? PostId = null) : IRequest<Result<CommentDeleteSuccessResponse>>;
+
 public class DeleteCommentCommandValidator : AbstractValidator<DeleteCommentCommand>
 {
     public DeleteCommentCommandValidator(ILocalizedMessageProvider messageProvider)
     {
-        RuleFor(x => x.CommentId)
-            .NotEmpty()
+        RuleFor(x => x.CommentId).NotEmpty()
             .WithMessage(_ => messageProvider.GetMessage("ValidationMessages", "PostComments:CommentIdNotEmpty"));
-
-        RuleFor(x => x.UserId)
-            .NotEmpty()
+        RuleFor(x => x.UserId).NotEmpty()
             .WithMessage(_ => messageProvider.GetMessage("ValidationMessages", "PostComments:UserIdNotEmpty"));
     }
 }
@@ -29,53 +26,44 @@ public class DeleteCommentCommandHandler : IRequestHandler<DeleteCommentCommand,
 {
     private readonly IPostCommentsDbContext _context;
     private readonly ILocalizedMessageProvider _messageProvider;
+    private readonly IPostLookup _posts;
 
-    public DeleteCommentCommandHandler(
-        IPostCommentsDbContext context,
-        ILocalizedMessageProvider messageProvider)
+    public DeleteCommentCommandHandler(IPostCommentsDbContext context, ILocalizedMessageProvider messageProvider, IPostLookup posts)
     {
         _context = context;
         _messageProvider = messageProvider;
+        _posts = posts;
     }
 
     public async Task<Result<CommentDeleteSuccessResponse>> Handle(DeleteCommentCommand request, CancellationToken cancellationToken)
     {
-        var comment = await _context.Comments
-            .FirstOrDefaultAsync(c => c.Id == request.CommentId && c.UserId == request.UserId, cancellationToken);
+        var comment = await _context.Comments.FirstOrDefaultAsync(c => c.Id == request.CommentId
+            && (request.PostId == null || c.PostId == request.PostId), cancellationToken);
 
         if (comment == null)
+            return Result<CommentDeleteSuccessResponse>.Failure(
+                _messageProvider.GetMessage("UserMessages", "PostCommentsMessages:CommentNotFound"), HttpStatusCode.NotFound);
+
+        // Yorumu sahibi veya kombinin sahibi silebilir
+        if (comment.UserId != request.UserId)
         {
-            var notFoundMessage = _messageProvider.GetMessage("UserMessages", "PostCommentsMessages:CommentNotFound");
-            return Result<CommentDeleteSuccessResponse>.Failure(notFoundMessage, System.Net.HttpStatusCode.NotFound);
+            var postOwner = await _posts.GetActivePostOwnerAsync(comment.PostId, cancellationToken);
+            if (postOwner != request.UserId)
+                return Result<CommentDeleteSuccessResponse>.Failure("Bu yorumu silme yetkin yok.", HttpStatusCode.Forbidden);
         }
 
         comment.SoftDelete();
 
-        // 1. Varsa alt yanıtları pasife çek
-        var replies = await _context.Comments
-            .Where(c => c.ParentCommentId == comment.Id)
-            .ToListAsync(cancellationToken);
+        var replies = await _context.Comments.Where(c => c.ParentCommentId == comment.Id).ToListAsync(cancellationToken);
+        foreach (var reply in replies) reply.SoftDelete();
 
-        foreach (var reply in replies)
-        {
-            reply.SoftDelete();
-        }
-
-        // 2. Yorum ve yanıtlarının beğenilerini pasife çek
-        var targetCommentIds = replies.Select(r => r.Id).Append(comment.Id).ToList();
-        var likes = await _context.CommentLikes
-            .Where(l => targetCommentIds.Contains(l.CommentId))
-            .ToListAsync(cancellationToken);
-
-        foreach (var like in likes)
-        {
-            like.SoftDelete();
-        }
+        var targetIds = replies.Select(r => r.Id).Append(comment.Id).ToList();
+        var likes = await _context.CommentLikes.Where(l => targetIds.Contains(l.CommentId)).ToListAsync(cancellationToken);
+        foreach (var like in likes) like.SoftDelete();
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        var successMessage = _messageProvider.GetMessage("UserMessages", "PostCommentsMessages:CommentDeletedSuccessfully");
-
-        return Result<CommentDeleteSuccessResponse>.Success(new CommentDeleteSuccessResponse(successMessage, true));
+        return Result<CommentDeleteSuccessResponse>.Success(new CommentDeleteSuccessResponse(
+            _messageProvider.GetMessage("UserMessages", "PostCommentsMessages:CommentDeletedSuccessfully"), true));
     }
 }

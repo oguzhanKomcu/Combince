@@ -83,6 +83,19 @@ public class ExceptionHandlingMiddleware
             return context.Response.WriteAsync(validationErrorDetails.ToString());
         }
 
+        if (exception is UnauthorizedAccessException)
+        {
+            context.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
+            return context.Response.WriteAsync(new ErrorDetails(context.Response.StatusCode, exception.Message).ToString());
+        }
+
+        if (exception is OperationCanceledException && context.RequestAborted.IsCancellationRequested)
+        {
+            context.Response.StatusCode = 499; // istemci bağlantıyı kapattı
+            return Task.CompletedTask;
+        }
+
+
         // 2. SENARYO: Business (İş mantığı) hataları (HTTP 400)
         if (exception is InvalidOperationException)
         {

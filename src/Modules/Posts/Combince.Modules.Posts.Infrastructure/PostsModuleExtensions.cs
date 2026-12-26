@@ -1,8 +1,11 @@
-﻿using Combince.Modules.Posts.Core.Abstractions;
+using Combince.Modules.Posts.Core.Abstractions;
 using Combince.Modules.Posts.Core.Features.Posts.Commands;
+using Combince.Modules.Posts.Core.Features.Posts.Queries.GetPosts;
+using Combince.Modules.Posts.Infrastructure.Media;
 using Combince.Modules.Posts.Infrastructure.Persistence;
 using Combince.Modules.Posts.Infrastructure.Services;
-using MassTransit;
+using Combince.Shared.Core.Contracts;
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,8 +22,14 @@ public static class PostsModuleExtensions
         services.AddScoped<IPostsDbContext>(provider => provider.GetRequiredService<PostsDbContext>());
 
         services.AddHttpContextAccessor();
+        services.Configure<MediaOptions>(configuration.GetSection(MediaOptions.SectionName));
+        services.AddSingleton<VideoProcessor>();
         services.AddScoped<IMediaService, LocalMediaService>();
+        services.AddScoped<IMediaUrlBuilder, MediaUrlBuilder>();
+        services.AddScoped<PostDtoEnricher>();
+        services.AddScoped<IPostLookup, PostLookup>();
         services.AddSingleton<ILocalizedMessageProvider, JsonMessageProvider>();
+        services.AddValidatorsFromAssembly(typeof(CreatePostCommand).Assembly);
 
         services.AddMediatR(cfg =>
         {

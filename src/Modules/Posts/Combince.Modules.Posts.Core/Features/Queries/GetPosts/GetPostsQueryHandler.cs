@@ -1,68 +1,125 @@
-﻿using Combince.Modules.Posts.Core.Abstractions;
+using Combince.Modules.Posts.Core.Abstractions;
 using Combince.Modules.Posts.Core.Common;
+using Combince.Modules.Posts.Core.Entities;
 using Combince.Modules.Posts.Core.Features.Queries.GetPosts;
+using Combince.Shared.Core.Contracts;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
 
 namespace Combince.Modules.Posts.Core.Features.Posts.Queries.GetPosts;
 
-public class GetPostsQueryHandler : IRequestHandler<GetPostsQuery, Result<PagedList<PostDto>>>
+public class GetPostsQueryHandler :
+    IRequestHandler<GetPostsQuery, Result<PagedList<PostDto>>>,
+    IRequestHandler<GetPostByIdQuery, Result<PostDto>>
 {
     private readonly IPostsDbContext _context;
+    private readonly PostDtoEnricher _enricher;
 
-    public GetPostsQueryHandler(IPostsDbContext context)
+    public GetPostsQueryHandler(IPostsDbContext context, PostDtoEnricher enricher)
     {
         _context = context;
+        _enricher = enricher;
     }
 
     public async Task<Result<PagedList<PostDto>>> Handle(GetPostsQuery request, CancellationToken cancellationToken)
     {
-        // Sayfa parametrelerinin güvenliğini sağlıyoruz
-        int page = request.Page <= 0 ? 1 : request.Page;
-        int pageSize = request.PageSize <= 0 ? 10 : request.PageSize;
+        int page = Math.Max(1, request.Page);
+        int pageSize = Math.Clamp(request.PageSize <= 0 ? 10 : request.PageSize, 1, BusinessRules.Posts.FeedMaxPageSize);
 
-        // Toplam post sayısını hafif bir sorgu ile alıyoruz
-        int totalCount = await _context.Posts.CountAsync(cancellationToken);
+        var query = _context.Posts.AsNoTracking();
 
-        // Veritabanından veriyi çekerken performansı uçurmak için AsNoTracking() kullanıyoruz
-        var posts = await _context.Posts
-            .AsNoTracking()
-            .OrderByDescending(p => p.CreatedAt) // En yeni kombinler en üstte
+        if (request.AuthorId.HasValue)
+            query = query.Where(p => p.UserId == request.AuthorId.Value);
+
+        if (request.Audience is PostAudience.Women or PostAudience.Men)
+            query = query.Where(p => p.Audience == request.Audience || p.Audience == PostAudience.Unisex);
+        else if (request.Audience == PostAudience.Unisex)
+            query = query.Where(p => p.Audience == PostAudience.Unisex);
+
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        var posts = await query
+            .OrderByDescending(p => p.CreatedAt)
+            .ThenByDescending(p => p.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        // Dto dönüşümü ve Thumbnail URL'lerinin dinamik üretimi
-        var postDtos = posts.Select(post =>
+        var dtos = await _enricher.EnrichAsync(posts, request.ViewerId, cancellationToken);
+        return Result<PagedList<PostDto>>.Success(new PagedList<PostDto>(dtos, page, pageSize, totalCount));
+    }
+
+    public async Task<Result<PostDto>> Handle(GetPostByIdQuery request, CancellationToken cancellationToken)
+    {
+        var post = await _context.Posts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == request.PostId, cancellationToken);
+        if (post == null)
+            return Result<PostDto>.Failure("Kombin bulunamadı.", HttpStatusCode.NotFound);
+
+        var dtos = await _enricher.EnrichAsync(new List<Post> { post }, request.ViewerId, cancellationToken);
+        return Result<PostDto>.Success(dtos[0]);
+    }
+}
+
+/// <summary>Bir sayfa postu diğer modüllerden gelen verilerle TOPLU olarak (sayfa başına 4 sorgu, post başına 0) zenginleştirir.</summary>
+public class PostDtoEnricher
+{
+    private readonly IMediaUrlBuilder _urls;
+    private readonly IUserSummaryLookup _users;
+    private readonly IUserRatingLookup _ratings;
+    private readonly ISavedPostLookup _saved;
+    private readonly ICommentCountLookup _comments;
+
+    public PostDtoEnricher(IMediaUrlBuilder urls, IUserSummaryLookup users, IUserRatingLookup ratings,
+        ISavedPostLookup saved, ICommentCountLookup comments)
+    {
+        _urls = urls;
+        _users = users;
+        _ratings = ratings;
+        _saved = saved;
+        _comments = comments;
+    }
+
+    public async Task<List<PostDto>> EnrichAsync(List<Post> posts, Guid? viewerId, CancellationToken ct)
+    {
+        if (posts.Count == 0) return new List<PostDto>();
+
+        var postIds = posts.Select(p => p.Id).ToList();
+        var authorIds = posts.Select(p => p.UserId).Distinct().ToList();
+
+        // Lookup'lar farklı DbContext'ler kullandığı için sıralı çalıştırıyoruz (her biri tek, indeksli sorgu)
+        var authors = await _users.GetSummariesAsync(authorIds, ct);
+        var commentCounts = await _comments.GetCommentCountsAsync(postIds, ct);
+        IReadOnlyDictionary<Guid, double> myScores = new Dictionary<Guid, double>();
+        IReadOnlySet<Guid> saved = new HashSet<Guid>();
+        if (viewerId.HasValue)
         {
-            string mediaUrl = post.MediaUrl;
-            string thumbnailUrl = mediaUrl;
+            myScores = await _ratings.GetUserScoresAsync(viewerId.Value, postIds, ct);
+            saved = await _saved.GetSavedPostIdsAsync(viewerId.Value, postIds, ct);
+        }
 
-            // Video değilse ImageSharp ile sıkıştırdığımız _thumb takılı resmi üret
-            if (!post.IsVideo && !string.IsNullOrEmpty(mediaUrl))
+        return posts.Select(p =>
+        {
+            authors.TryGetValue(p.UserId, out var author);
+            var mediaUrl = _urls.ToPublicUrl(p.MediaUrl) ?? string.Empty;
+            var thumb = _urls.ToPublicUrl(p.ThumbnailUrl) ?? (p.IsVideo ? string.Empty : mediaUrl);
+
+            return new PostDto(p.Id, p.UserId, p.Description, mediaUrl, thumb, p.IsVideo, p.Tags,
+                p.AverageRating, p.TotalVotes, p.CreatedAt)
             {
-                string directory = mediaUrl.Substring(0, mediaUrl.LastIndexOf('/') + 1);
-                string pureFileName = Path.GetFileNameWithoutExtension(mediaUrl);
-                string ext = Path.GetExtension(mediaUrl);
-                thumbnailUrl = $"{directory}{pureFileName}_thumb{ext}";
-            }
-
-            return new PostDto(
-                post.Id,
-                post.UserId,
-                post.Description,
-                mediaUrl,
-                thumbnailUrl,
-                post.IsVideo,
-                post.Tags,
-                post.AverageRating,
-                post.TotalVotes,
-                post.CreatedAt
-            );
+                Width = p.MediaWidth,
+                Height = p.MediaHeight,
+                PlaceholderColor = p.PlaceholderColor,
+                DurationSeconds = p.DurationSeconds,
+                Audience = p.Audience,
+                Username = author?.Username,
+                FullName = author?.FullName,
+                UserAvatarUrl = author?.ProfilePictureUrl,
+                CommentsCount = commentCounts.TryGetValue(p.Id, out var c) ? c : 0,
+                MyRating = myScores.TryGetValue(p.Id, out var s) ? s : null,
+                IsSaved = saved.Contains(p.Id),
+                IsOwner = viewerId.HasValue && viewerId.Value == p.UserId
+            };
         }).ToList();
-
-        var pagedResult = new PagedList<PostDto>(postDtos, page, pageSize, totalCount);
-        return Result<PagedList<PostDto>>.Success(pagedResult);
     }
 }
