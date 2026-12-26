@@ -39,13 +39,15 @@ public record PostDto(
 /// <param name="AuthorId">Sadece bu kullanıcının postları (profil sayfası).</param>
 /// <param name="Audience">Kadın / Erkek / Unisex filtresi (#kombin gönderileri için). Kadın veya Erkek seçilince Unisex postlar da gelir.</param>
 /// <param name="Tag">Sadece bu hashtag'i taşıyan gönderiler ("kombin", "#Kombin" aynı).</param>
+/// <param name="Since">Sadece bu andan (UTC) sonra paylaşılanlar; ör. haftanın temasına bu hafta katılanlar.</param>
 public record GetPostsQuery(
     int Page = 1,
     int PageSize = 10,
     Guid? ViewerId = null,
     Guid? AuthorId = null,
     PostAudience? Audience = null,
-    string? Tag = null) : IRequest<Result<PagedList<PostDto>>>;
+    string? Tag = null,
+    DateTime? Since = null) : IRequest<Result<PagedList<PostDto>>>;
 
 public record GetPostByIdQuery(Guid PostId, Guid? ViewerId = null) : IRequest<Result<PostDto>>;
 

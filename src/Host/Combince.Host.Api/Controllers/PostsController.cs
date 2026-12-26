@@ -68,6 +68,7 @@ public class PostsController : ApiControllerBase
     /// <param name="audience">0=Unisex, 1=Kadın, 2=Erkek. Kadın/Erkek seçilince unisex kombinler de listelenir.</param>
     /// <param name="userId">Sadece bu kullanıcının gönderileri (profil sayfası).</param>
     /// <param name="tag">Hashtag filtresi, ör. "kombin" (# işareti olsa da olur).</param>
+    /// <param name="since">Sadece bu andan sonra paylaşılanlar (ISO-8601). Tema sayfası haftanın başlangıcını verir.</param>
     [HttpGet]
     public async Task<ActionResult<Combince.Modules.Posts.Core.Common.Result<PagedList<PostDto>>>> GetPosts(
         [FromQuery] int page = 1,
@@ -75,9 +76,10 @@ public class PostsController : ApiControllerBase
         [FromQuery] PostAudience? audience = null,
         [FromQuery] Guid? userId = null,
         [FromQuery] string? tag = null,
+        [FromQuery] DateTime? since = null,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetPostsQuery(page, pageSize, CurrentUserId, userId, audience, tag);
+        var query = new GetPostsQuery(page, pageSize, CurrentUserId, userId, audience, tag, since);
         return await _mediator.Send(query, cancellationToken);
     }
 
