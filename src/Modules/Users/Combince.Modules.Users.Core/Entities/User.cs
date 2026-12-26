@@ -20,6 +20,8 @@ public class User
     public string Email { get; private set; }
     public string Username { get; private set; }
     public string PasswordHash { get; private set; }
+    /// <summary>Google hesabının değişmeyen kimliği (ID token'daki "sub"); Google ile hiç girmediyse null.</summary>
+    public string? GoogleSubject { get; private set; }
     public string? FullName { get; private set; }
     public string? ProfilePictureUrl { get; private set; }
     public string? Bio { get; private set; }
@@ -66,6 +68,14 @@ public class User
             targetToken.Revoke(); 
         }
     }
+    public void LinkGoogle(string subject)
+    {
+        if (string.IsNullOrWhiteSpace(subject))
+            throw new ArgumentException("Google kimliği boş olamaz.", nameof(subject));
+
+        GoogleSubject = subject;
+    }
+
     public void UpdatePassword(string newPasswordHash)
     {
         if (string.IsNullOrWhiteSpace(newPasswordHash))

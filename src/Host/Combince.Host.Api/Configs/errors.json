@@ -12,7 +12,10 @@
       "UserAccountSuspended": "Bu kullanıcı hesabı askıya alınmış.",
       "EmailAlreadyExists": "Bu e-posta adresi zaten kullanımda.",
       "UsernameAlreadyTaken": "Bu kullanıcı adı zaten alınmış.",
-      "CurrentPasswordWrong": "Mevcut şifreniz hatalı."
+      "CurrentPasswordWrong": "Mevcut şifreniz hatalı.",
+      "GoogleNotConfigured": "Google ile giriş şu anda kullanılamıyor.",
+      "GoogleTokenInvalid": "Google ile giriş doğrulanamadı. Lütfen tekrar deneyin.",
+      "GoogleEmailNotVerified": "Google hesabınızın e-posta adresi doğrulanmamış."
     },
     "Posts": {
       "PostNotFound": "Güncellenmek istenen kombin bulunamadı.",
@@ -36,6 +39,7 @@
       "BioMaxLength": "Biyografi alanı en fazla 500 karakter olabilir.",
       "EmailOrUsernameNotEmpty": "E-posta veya kullanıcı adı boş geçilemez.",
       "PasswordNotEmpty": "Şifre boş geçilemez.",
+      "GoogleIdTokenNotEmpty": "Google kimlik bilgisi gönderilmedi.",
       "EmailNotEmpty": "E-posta adresi boş geçilemez.",
       "InvalidEmailFormat": "Geçerli bir e-posta adresi giriniz.",
       "UsernameNotEmpty": "Kullanıcı adı boş geçilemez.",

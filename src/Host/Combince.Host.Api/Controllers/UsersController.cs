@@ -1,4 +1,5 @@
 using Combince.Modules.Users.Core.Abstractions;
+using Combince.Modules.Users.Core.Features.Users.Commands.GoogleLogin;
 using Combince.Modules.Users.Core.Features.Users.Commands.LoginUser;
 using Combince.Modules.Users.Core.Features.Users.Commands.LogoutUser;
 using Combince.Modules.Users.Core.Features.Users.Commands.RegisterUser;
@@ -57,6 +58,26 @@ public class UsersController : ControllerBase
     {
         var response = await _mediator.Send(command, cancellationToken);
         return Ok(response);
+    }
+
+    /// <summary>
+    /// Google Sign-In ID token'ı ile giriş yapar; bu Google hesabı ya da e-postası için kullanıcı yoksa oluşturur.
+    /// </summary>
+    /// <param name="command">Mobil uygulamanın Google'dan aldığı ID token.</param>
+    /// <param name="cancellationToken">İşlem iptal token'ı.</param>
+    /// <returns>Başarılıysa normal girişle aynı <see cref="LoginResponse"/>; hata durumunda <c>{ message }</c>.</returns>
+    [HttpPost("google")]
+    [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> GoogleLogin([FromBody] GoogleLoginCommand command, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(command, cancellationToken);
+        if (!result.IsSuccess)
+            return StatusCode((int)result.StatusCode, new { message = result.Error });
+
+        return Ok(result.Value);
     }
 
     /// <summary>
