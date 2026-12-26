@@ -103,7 +103,8 @@ public class GoogleLoginTests
     public async Task Google_login_is_unavailable_until_client_ids_are_configured()
     {
         // Gerçek doğrulayıcı, Auth:Google:ClientIds boş → kapalı
-        var res = await _f.CreateClient().PostAsJsonAsync("/api/users/google", new { idToken = "anything" });
+        var client = _f.WithWebHostBuilder(b => b.UseSetting("Auth:Google:ClientIds:0", "")).CreateClient();
+        var res = await client.PostAsJsonAsync("/api/users/google", new { idToken = "anything" });
         Assert.Equal(HttpStatusCode.ServiceUnavailable, res.StatusCode);
     }
 }
