@@ -95,6 +95,21 @@ public class PostsController : ApiControllerBase
         return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
     }
 
+    /// <summary>
+    /// Günün / haftanın / ayın en iyi gönderileri. period=0 bugün, 1 bu hafta, 2 bu ay (Türkiye saatiyle takvim dönemi).
+    /// Sıra ağırlıklı (Bayes) ortalamaya göredir; en az 2 oy gerekir. resetsAt: sıralamanın sıfırlanacağı an.
+    /// </summary>
+    [HttpGet("leaderboard")]
+    public async Task<IActionResult> GetLeaderboard(
+        [FromQuery] Combince.Modules.Posts.Core.Features.Queries.Leaderboard.LeaderboardPeriod period = Combince.Modules.Posts.Core.Features.Queries.Leaderboard.LeaderboardPeriod.Day,
+        [FromQuery] PostAudience? audience = null,
+        [FromQuery] int limit = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(new Combince.Modules.Posts.Core.Features.Queries.Leaderboard.GetLeaderboardQuery(period, audience, limit, CurrentUserId), cancellationToken);
+        return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
+    }
+
     [HttpGet("{postId:guid}")]
     public async Task<IActionResult> GetPost([FromRoute] Guid postId, CancellationToken cancellationToken)
     {
