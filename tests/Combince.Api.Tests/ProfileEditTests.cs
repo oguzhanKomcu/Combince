@@ -105,4 +105,20 @@ public class ProfileEditTests
         var res = await a.Client.PostAsync("/api/users/profile/picture", PictureForm("not an image at all, just text"u8.ToArray(), "image/jpeg"));
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, res.StatusCode);
     }
+    [Fact]
+    public async Task Profile_counts_distinct_people_who_rated_the_users_posts()
+    {
+        var owner = await _f.CreateUserAsync();
+        var v1 = await _f.CreateUserAsync();
+        var v2 = await _f.CreateUserAsync();
+        var p1 = await owner.CreateImagePostAsync();
+        var p2 = await owner.CreateImagePostAsync();
+
+        // v1 iki posta, v2 bir posta puan veriyor: 3 oy ama 2 kişi
+        foreach (var (voter, post) in new[] { (v1, p1), (v1, p2), (v2, p1) })
+            Assert.True((await voter.Client.PostAsJsonAsync("/api/ratings", new { postId = post, score = 8 })).IsSuccessStatusCode);
+
+        var profile = await (await v1.Client.GetAsync($"/api/users/profile/{owner.Id}")).Json();
+        Assert.Equal(2, profile.GetProperty("ratersCount").GetInt32());
+    }
 }

@@ -17,4 +17,15 @@ public class UserRatingLookup : IUserRatingLookup
             .Where(r => r.UserId == userId && ids.Contains(r.PostId))
             .ToDictionaryAsync(r => r.PostId, r => r.Score, cancellationToken);
     }
+
+    public async Task<int> CountDistinctRatersAsync(IReadOnlyCollection<Guid> postIds, CancellationToken cancellationToken = default)
+    {
+        if (postIds.Count == 0) return 0;
+        var ids = postIds.ToList();
+        return await _context.PostRatings.AsNoTracking()
+            .Where(r => ids.Contains(r.PostId))
+            .Select(r => r.UserId)
+            .Distinct()
+            .CountAsync(cancellationToken);
+    }
 }
