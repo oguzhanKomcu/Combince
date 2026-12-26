@@ -76,7 +76,7 @@ namespace Combince.Modules.Posts.Infrastructure.Migrations
                     b.Property<DateTime?>("RatingSummaryAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("Tags")
+                    b.PrimitiveCollection<string>("Tags")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
@@ -105,6 +105,34 @@ namespace Combince.Modules.Posts.Infrastructure.Migrations
                         .HasDatabaseName("IX_Posts_Author");
 
                     b.ToTable("Posts", "posts");
+                });
+
+            modelBuilder.Entity("Combince.Modules.Posts.Core.Entities.PostTag", b =>
+                {
+                    b.Property<string>("Tag")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Audience")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Tag", "PostId");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_PostTags_Recent");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CreatedAt"), new[] { "Tag", "Audience" });
+
+                    b.HasIndex("PostId")
+                        .HasDatabaseName("IX_PostTags_Post");
+
+                    b.ToTable("PostTags", "posts");
                 });
 
             modelBuilder.Entity("Combince.Shared.Core.Messaging.InboxMessage", b =>
@@ -159,6 +187,15 @@ namespace Combince.Modules.Posts.Infrastructure.Migrations
                         .HasFilter("[ProcessedAt] IS NULL");
 
                     b.ToTable("OutboxMessages", "posts");
+                });
+
+            modelBuilder.Entity("Combince.Modules.Posts.Core.Entities.PostTag", b =>
+                {
+                    b.HasOne("Combince.Modules.Posts.Core.Entities.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

@@ -53,7 +53,7 @@ public class UpdatePostCommandHandler : IRequestHandler<UpdatePostCommand, Resul
 
         post.UpdateDetails(
             request.Description?.Trim(),
-            request.Tags == null ? null : TagNormalizer.Normalize(request.Tags),
+            request.Tags == null && request.Description == null ? null : TagNormalizer.Merge(request.Tags ?? (request.Description != null ? null : post.Tags), request.Description ?? post.Description),
             request.Audience);
         await _context.SaveChangesAsync(cancellationToken);
         return Result<Unit>.Success(Unit.Value);

@@ -33,7 +33,7 @@ public class PostsController : ApiControllerBase
 
     public PostsController(IMediator mediator) => _mediator = mediator;
 
-    /// <summary>Yeni kombin paylaşır (resim veya video). Medya sunucuda doğrulanır, WebP'ye çevrilir, küçük resmi üretilir.</summary>
+    /// <summary>Yeni gönderi paylaşır (resim veya video). Medya sunucuda doğrulanır, WebP'ye çevrilir, küçük resmi üretilir.</summary>
     [Authorize]
     [HttpPost]
     [EnableRateLimiting(BusinessRules.RateLimits.Uploads)]
@@ -61,20 +61,38 @@ public class PostsController : ApiControllerBase
     }
 
     /// <summary>
-    /// Kombin akışı (en yeni önce). Yazar adı/avatarı, yorum sayısı, benim puanım ve kaydettim mi bilgileri dahil gelir.
+    /// Gönderi akışı (en yeni önce). Yazar adı/avatarı, yorum sayısı, benim puanım ve kaydettim mi bilgileri dahil gelir.
     /// </summary>
     /// <param name="audience">0=Unisex, 1=Kadın, 2=Erkek. Kadın/Erkek seçilince unisex kombinler de listelenir.</param>
-    /// <param name="userId">Sadece bu kullanıcının kombinleri (profil sayfası).</param>
+    /// <param name="userId">Sadece bu kullanıcının gönderileri (profil sayfası).</param>
+    /// <param name="tag">Hashtag filtresi, ör. "kombin" (# işareti olsa da olur).</param>
     [HttpGet]
     public async Task<ActionResult<Combince.Modules.Posts.Core.Common.Result<PagedList<PostDto>>>> GetPosts(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
         [FromQuery] PostAudience? audience = null,
         [FromQuery] Guid? userId = null,
+        [FromQuery] string? tag = null,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetPostsQuery(page, pageSize, CurrentUserId, userId, audience);
+        var query = new GetPostsQuery(page, pageSize, CurrentUserId, userId, audience, tag);
         return await _mediator.Send(query, cancellationToken);
+    }
+
+    /// <summary>
+    /// Keşfet için hashtag listesi. sort=0 gündem (son 24 saat + 7 gün ağırlıklı), sort=1 en çok kullanılan.
+    /// q verilirse önek araması yapar ("kom" -> #kombin). audience: 1=Kadın, 2=Erkek (unisex gönderiler dahil).
+    /// </summary>
+    [HttpGet("hashtags")]
+    public async Task<IActionResult> GetHashtags(
+        [FromQuery] Combince.Modules.Posts.Core.Features.Queries.Hashtags.HashtagSort sort = Combince.Modules.Posts.Core.Features.Queries.Hashtags.HashtagSort.Trending,
+        [FromQuery] PostAudience? audience = null,
+        [FromQuery] string? q = null,
+        [FromQuery] int limit = 30,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _mediator.Send(new Combince.Modules.Posts.Core.Features.Queries.Hashtags.GetHashtagsQuery(sort, audience, q, limit), cancellationToken);
+        return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
     }
 
     [HttpGet("{postId:guid}")]
@@ -95,7 +113,7 @@ public class PostsController : ApiControllerBase
         return Respond(result.IsSuccess, null, result.Error, result.StatusCode);
     }
 
-    /// <summary>Kombini siler (sadece sahibi). Yorumları ve puanları olayla temizlenir.</summary>
+    /// <summary>Gönderiyi siler (sadece sahibi). Yorumları ve puanları olayla temizlenir.</summary>
     [Authorize]
     [HttpDelete("{postId:guid}")]
     public async Task<IActionResult> DeletePost([FromRoute] Guid postId, CancellationToken cancellationToken)

@@ -35,4 +35,23 @@ public static class TagNormalizer
     }
 
     public static int CountRaw(IEnumerable<string>? raw) => Normalize(raw).Count;
+
+    private static readonly System.Text.RegularExpressions.Regex HashtagInText =
+        new(@"#([\p{L}\p{Nd}_]+)", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// Instagram'daki gibi: açıklamaya yazılan #etiketler de gönderinin etiketi sayılır.
+    /// Önce açıkça seçilen etiketler, sonra metindekiler; tekrarlar elenir, en fazla MaxTags kadar.
+    /// </summary>
+    public static List<string> Merge(IEnumerable<string>? explicitTags, string? description)
+    {
+        var fromText = description == null
+            ? Enumerable.Empty<string>()
+            : HashtagInText.Matches(description).Select(m => m.Groups[1].Value);
+        return Normalize((explicitTags ?? Enumerable.Empty<string>()).Concat(fromText))
+            .Take(BusinessRules.Posts.MaxTags).ToList();
+    }
+
+    /// <summary>Tek bir etiketi (filtre için) normalize eder: "#Kombin" -> "kombin".</summary>
+    public static string? NormalizeOne(string? tag) => Normalize(tag == null ? null : new[] { tag }).FirstOrDefault();
 }

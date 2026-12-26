@@ -32,6 +32,10 @@ public class GetPostsQueryHandler :
         if (request.AuthorId.HasValue)
             query = query.Where(p => p.UserId == request.AuthorId.Value);
 
+        var tag = TagNormalizer.NormalizeOne(request.Tag);
+        if (tag != null)
+            query = query.Where(p => _context.PostTags.Any(t => t.Tag == tag && t.PostId == p.Id));
+
         if (request.Audience is PostAudience.Women or PostAudience.Men)
             query = query.Where(p => p.Audience == request.Audience || p.Audience == PostAudience.Unisex);
         else if (request.Audience == PostAudience.Unisex)

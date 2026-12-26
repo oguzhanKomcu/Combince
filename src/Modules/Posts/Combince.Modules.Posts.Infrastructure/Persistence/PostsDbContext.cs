@@ -11,6 +11,19 @@ public class PostsDbContext : DbContext, IPostsDbContext
     public PostsDbContext(DbContextOptions<PostsDbContext> options) : base(options) { }
 
     public DbSet<Post> Posts => Set<Post>();
+    public DbSet<PostTag> PostTags => Set<PostTag>();
+
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        await PostTagIndexSync.ApplyAsync(this, cancellationToken);
+        return await base.SaveChangesAsync(cancellationToken);
+    }
+
+    public override int SaveChanges()
+    {
+        PostTagIndexSync.ApplyAsync(this, CancellationToken.None).GetAwaiter().GetResult();
+        return base.SaveChanges();
+    }
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
@@ -23,14 +36,8 @@ public class PostsDbContext : DbContext, IPostsDbContext
         {
             entity.HasKey(e => e.Id);
 
-            entity.Property(e => e.Tags)
-                .HasConversion(
-                    v => System.Text.Json.JsonSerializer.Serialize(v, System.Text.Json.JsonSerializerOptions.Default),
-                    v => System.Text.Json.JsonSerializer.Deserialize<List<string>>(v, System.Text.Json.JsonSerializerOptions.Default) ?? new List<string>())
-                .Metadata.SetValueComparer(new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<List<string>>(
-                    (a, b) => (a ?? new()).SequenceEqual(b ?? new()),
-                    v => v.Aggregate(0, (h, s) => HashCode.Combine(h, s.GetHashCode())),
-                    v => v.ToList()));
+            // Etiketler gösterim için JSON dizi olarak saklanır; arama/filtre/gündem PostTags dizininden yapılır.
+            entity.PrimitiveCollection(e => e.Tags);
 
             entity.Property(e => e.Description).HasMaxLength(2200);
             entity.Property(e => e.MediaUrl).HasMaxLength(512);
@@ -43,6 +50,18 @@ public class PostsDbContext : DbContext, IPostsDbContext
             entity.HasIndex(e => new { e.UserId, e.IsActive, e.CreatedAt }).HasDatabaseName("IX_Posts_Author");
 
             entity.HasQueryFilter(e => e.IsActive);
+        });
+
+        modelBuilder.Entity<PostTag>(entity =>
+        {
+            // PK (Tag, PostId): etiket akışı "WHERE Tag = @t" doğrudan küme indeksinden okunur; aynı etiket bir gönderide iki kez olamaz.
+            entity.HasKey(e => new { e.Tag, e.PostId });
+            entity.Property(e => e.Tag).HasMaxLength(30);
+            // Gündem: son 7 günün satırları (Tag ve Audience indeksin içinde, tabloya dönmeden sayılır)
+            entity.HasIndex(e => e.CreatedAt).IncludeProperties(e => new { e.Tag, e.Audience }).HasDatabaseName("IX_PostTags_Recent");
+            // Gönderi değişince/silinince satırlarını bulmak için
+            entity.HasIndex(e => e.PostId).HasDatabaseName("IX_PostTags_Post");
+            entity.HasOne<Post>().WithMany().HasForeignKey(e => e.PostId).OnDelete(DeleteBehavior.Cascade);
         });
 
         base.OnModelCreating(modelBuilder);

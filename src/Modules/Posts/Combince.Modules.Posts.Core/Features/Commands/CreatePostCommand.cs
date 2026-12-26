@@ -72,7 +72,7 @@ public class CreatePostCommandHandler : IRequestHandler<CreatePostCommand, Resul
             request.UserId,
             (request.Description ?? string.Empty).Trim(),
             media,
-            TagNormalizer.Normalize(request.Tags),
+            TagNormalizer.Merge(request.Tags, request.Description),
             request.Audience);
 
         try
