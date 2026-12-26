@@ -53,6 +53,7 @@ public static class ServiceRegistration
         services.AddMassTransit(x =>
         {
             x.SetKebabCaseEndpointNameFormatter();
+            x.AddConsumeObserver<Combince.Shared.Messaging.EventLoggingObserver>();
             // Sadece "Combince" ile başlayan projelerdeki tüketicileri tara
             x.AddConsumers(AppDomain.CurrentDomain.GetAssemblies()
                 .Where(a => a.FullName != null && a.FullName.StartsWith("Combince"))

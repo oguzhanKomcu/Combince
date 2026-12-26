@@ -24,7 +24,13 @@ using Combince.Shared.Core.Contracts;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Altyapı gürültüsünü kıs: EF her SQL komutunu (outbox yoklaması dahil, 2 sn'de bir) INF olarak yazıyordu.
+// Uygulama logları ve [event] satırları Information seviyesinde kalır.
 Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft.EntityFrameworkCore", Serilog.Events.LogEventLevel.Warning)
+    .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
+    .MinimumLevel.Override("MassTransit", Serilog.Events.LogEventLevel.Warning)
     .WriteTo.Console()
     .CreateLogger();
 
