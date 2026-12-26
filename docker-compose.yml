@@ -76,5 +76,6 @@ services:
       - api
 
 volumes:
+  media_data:
   mssql_data:
   mongo_data:
