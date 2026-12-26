@@ -17,4 +17,10 @@ public class PostLookup : IPostLookup
             .Select(p => (Guid?)p.UserId)
             .FirstOrDefaultAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<Guid>> GetActivePostIdsByUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        await _context.Posts.AsNoTracking()
+            .Where(p => p.UserId == userId)
+            .Select(p => p.Id)
+            .ToListAsync(cancellationToken);
 }

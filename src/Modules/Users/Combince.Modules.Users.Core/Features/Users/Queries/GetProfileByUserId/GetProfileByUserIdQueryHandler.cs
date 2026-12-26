@@ -1,6 +1,7 @@
 using System.Net;
 using Combince.Modules.Users.Core.Abstractions;
 using Combince.Modules.Users.Core.Common;
+using Combince.Shared.Core.Contracts;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,7 +20,11 @@ public record UserProfileDto(
     bool IsActive,
     int FollowersCount,
     int FollowingCount,
-    double UserScore);
+    double UserScore)
+{
+    /// <summary>Kullanıcının gönderilerine puan vermiş farklı kişi sayısı.</summary>
+    public int RatersCount { get; init; }
+}
 
 
 public class GetProfileByUserIdQueryHandler : IRequestHandler<GetProfileByUserIdQuery, Result<UserProfileDto>>
@@ -27,10 +32,16 @@ public class GetProfileByUserIdQueryHandler : IRequestHandler<GetProfileByUserId
     private readonly IUsersDbContext _context;
     private readonly ILocalizedMessageProvider _messageProvider;
 
-    public GetProfileByUserIdQueryHandler(IUsersDbContext context, ILocalizedMessageProvider messageProvider)
+    private readonly IPostLookup _posts;
+    private readonly IUserRatingLookup _ratings;
+
+    public GetProfileByUserIdQueryHandler(IUsersDbContext context, ILocalizedMessageProvider messageProvider,
+        IPostLookup posts, IUserRatingLookup ratings)
     {
         _context = context;
         _messageProvider = messageProvider;
+        _posts = posts;
+        _ratings = ratings;
     }
 
     public async Task<Result<UserProfileDto>> Handle(GetProfileByUserIdQuery request, CancellationToken cancellationToken)
@@ -59,6 +70,9 @@ public class GetProfileByUserIdQueryHandler : IRequestHandler<GetProfileByUserId
             return Result<UserProfileDto>.Failure(errorMessage, HttpStatusCode.NotFound);
         }
 
-        return Result<UserProfileDto>.Success(userProfile);
+        var postIds = await _posts.GetActivePostIdsByUserAsync(request.UserId, cancellationToken);
+        var raters = await _ratings.CountDistinctRatersAsync(postIds, cancellationToken);
+
+        return Result<UserProfileDto>.Success(userProfile with { RatersCount = raters });
     }
 }

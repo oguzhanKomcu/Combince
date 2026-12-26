@@ -35,6 +35,8 @@ namespace Combince.Modules.Users.Infrastructure.Persistence
                 entity.Property(e => e.Email).HasMaxLength(150).IsRequired();
                 entity.Property(e => e.Username).HasMaxLength(50).IsRequired();
                 entity.Property(e => e.PasswordHash).IsRequired();
+                entity.Property(e => e.GoogleSubject).HasMaxLength(64);
+                entity.HasIndex(e => e.GoogleSubject).IsUnique().HasFilter("[GoogleSubject] IS NOT NULL");
             });
 
             modelBuilder.Entity<UserRefreshToken>(entity =>

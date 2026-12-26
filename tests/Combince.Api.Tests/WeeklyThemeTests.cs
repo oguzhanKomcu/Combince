@@ -113,4 +113,31 @@ public class WeeklyThemeTests
         var res = await u.Client.PostAsJsonAsync("/api/ratings", new { postId, score });
         Assert.True(res.IsSuccessStatusCode, await res.Content.ReadAsStringAsync());
     }
+    [Fact]
+    public async Task Theme_entries_list_includes_unrated_posts_newest_first()
+    {
+        var u = await _f.CreateUserAsync();
+        var theme = await (await u.Client.GetAsync("/api/Posts/themes/current")).Json();
+        var tag = theme.GetProperty("tag").GetString()!;
+        var since = theme.GetProperty("weekStart").GetDateTime();
+
+        var first = await u.CreateImagePostAsync(tags: new[] { tag });
+        var second = await u.CreateImagePostAsync(tags: new[] { tag });
+        var other = await u.CreateImagePostAsync(tags: new[] { "baska" });
+
+        var url = $"/api/Posts?tag={Uri.EscapeDataString(tag)}&since={Uri.EscapeDataString(since.ToString("o"))}&pageSize=50";
+        var items = (await (await u.Client.GetAsync(url)).Json()).GetProperty("value").GetProperty("items").EnumerateArray()
+            .Select(i => i.GetProperty("id").GetGuid()).ToList();
+
+        Assert.Contains(first, items);
+        Assert.Contains(second, items);
+        Assert.DoesNotContain(other, items);
+        Assert.True(items.IndexOf(second) < items.IndexOf(first)); // en yeni önce
+
+        // Haftadan sonraki bir başlangıç verilirse bu gönderiler gelmez
+        var future = $"/api/Posts?tag={Uri.EscapeDataString(tag)}&since={Uri.EscapeDataString(DateTime.UtcNow.AddMinutes(5).ToString("o"))}";
+        var none = (await (await u.Client.GetAsync(future)).Json()).GetProperty("value").GetProperty("items").EnumerateArray()
+            .Select(i => i.GetProperty("id").GetGuid());
+        Assert.DoesNotContain(first, none);
+    }
 }

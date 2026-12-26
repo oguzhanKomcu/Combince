@@ -9,6 +9,9 @@ public interface IPostLookup
 {
     /// <returns>Post aktifse sahibinin Id'si, yoksa null.</returns>
     Task<Guid?> GetActivePostOwnerAsync(Guid postId, CancellationToken cancellationToken = default);
+
+    /// <summary>Kullanıcının aktif (silinmemiş) postlarının Id'leri.</summary>
+    Task<IReadOnlyList<Guid>> GetActivePostIdsByUserAsync(Guid userId, CancellationToken cancellationToken = default);
 }
 
 public record UserSummary(Guid UserId, string Username, string? FullName, string? ProfilePictureUrl);
@@ -23,6 +26,9 @@ public interface IUserSummaryLookup
 public interface IUserRatingLookup
 {
     Task<IReadOnlyDictionary<Guid, double>> GetUserScoresAsync(Guid userId, IReadOnlyCollection<Guid> postIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Bu postlara puan vermiş farklı kişi sayısı (bir kişi birden çok posta puan verse de bir kez sayılır).</summary>
+    Task<int> CountDistinctRatersAsync(IReadOnlyCollection<Guid> postIds, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Social modülü uygular: kullanıcının kaydettiği postları toplu getirir.</summary>

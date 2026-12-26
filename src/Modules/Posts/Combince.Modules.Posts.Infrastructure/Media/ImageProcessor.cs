@@ -47,6 +47,36 @@ public static class ImageProcessor
         return new ProcessedImage(displayBytes, thumbBytes, dw, dh, DominantColor(oriented));
     }
 
+    /// <summary>Profil fotoğrafı: EXIF yönü uygulanır, ortadan kare kırpılır, {size}px WebP olarak kodlanır (meta veri atılır).</summary>
+    public static byte[] ProcessAvatar(byte[] data, int size)
+    {
+        using var codec = SKCodec.Create(new SKMemoryStream(data))
+            ?? throw new MediaValidationException("Media:UnsupportedImage", "Resim okunamadı veya bu format desteklenmiyor.", 415);
+
+        var info = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var decoded = new SKBitmap(info);
+        var decodeResult = codec.GetPixels(info, decoded.GetPixels());
+        if (decodeResult != SKCodecResult.Success && decodeResult != SKCodecResult.IncompleteInput)
+            throw new MediaValidationException("Media:UnsupportedImage", "Resim okunamadı veya bu format desteklenmiyor.", 415);
+
+        using var oriented = ApplyOrientation(decoded, codec.EncodedOrigin);
+        int edge = Math.Min(oriented.Width, oriented.Height);
+        int target = Math.Min(size, edge);
+        var src = SKRectI.Create((oriented.Width - edge) / 2, (oriented.Height - edge) / 2, edge, edge);
+
+        using var square = new SKBitmap(new SKImageInfo(target, target, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var canvas = new SKCanvas(square))
+        using (var paint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true })
+        {
+            canvas.DrawBitmap(oriented, src, SKRect.Create(0, 0, target, target), paint);
+        }
+
+        using var image = SKImage.FromBitmap(square);
+        using var encoded = image.Encode(SKEncodedImageFormat.Webp, BusinessRules.Media.WebpQuality)
+            ?? image.Encode(SKEncodedImageFormat.Jpeg, BusinessRules.Media.WebpQuality);
+        return encoded.ToArray();
+    }
+
     private static (byte[] bytes, int width, int height) EncodeResized(SKBitmap source, int maxEdge, int quality)
     {
         double scale = Math.Min(1.0, (double)maxEdge / Math.Max(source.Width, source.Height));

@@ -24,6 +24,7 @@ public static class UsersModuleExtensions
         services.AddScoped<IUsersDbContext>(provider => provider.GetRequiredService<UsersDbContext>());
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         services.AddScoped<IJwtTokenService, JwtTokenService>();
+        services.AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>();
         services.AddSingleton<ILocalizedMessageProvider, JsonMessageProvider>();
         services.AddScoped<IUserValidationService, UserValidationService>();
         services.AddScoped<Combince.Shared.Core.Contracts.IUserSummaryLookup, Services.UserSummaryLookup>();

@@ -33,7 +33,7 @@ Fotpu (genel amaçlı fotoğraf/video sosyal uygulaması) için .NET 10 modüler
 
 ```powershell
 $env:ASPNETCORE_URLS = 'http://localhost:5041'
-$env:Media__PublicBaseUrl = 'http://10.0.2.2:5041'   # Android emülatörden medya
+$env:Media__PublicBaseUrl = 'http://localhost:5041'   # cihazlar adb reverse tcp:5041 ile ulaşır
 dotnet run --project src/Host/Combince.Host.Api --no-launch-profile
 ```
 

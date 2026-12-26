@@ -29,6 +29,7 @@ public static class PostsModuleExtensions
         services.AddSingleton<VideoProcessor>();
         services.AddScoped<IMediaService, LocalMediaService>();
         services.AddScoped<IMediaUrlBuilder, MediaUrlBuilder>();
+        services.AddScoped<IProfileImageStore, ProfileImageStore>();
         services.AddScoped<PostDtoEnricher>();
         services.AddScoped<IPostLookup, PostLookup>();
         services.AddScoped<WeeklyThemeFinalizer>();
