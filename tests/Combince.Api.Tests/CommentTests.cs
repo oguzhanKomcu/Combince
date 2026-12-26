@@ -129,7 +129,8 @@ public class CommentTests
         // Kombin sahibi kendi postundaki yorumu silebilir
         var byOwner = await owner.Client.DeleteAsync($"/api/posts/{postId}/comments/{c1}");
         Assert.Equal(HttpStatusCode.OK, byOwner.StatusCode);
-        Assert.Equal(0, (await owner.Client.GetPostAsync(postId)).GetProperty("commentsCount").GetInt32());
+        // Yorum sayacı olayla (asenkron) düşer: yorum + yanıtı = 2 -> 0
+        await Helpers.Eventually(async () => (await owner.Client.GetPostAsync(postId)).GetProperty("commentsCount").GetInt32() == 0);
 
         var c2 = await Comment(commenter, postId, "kendim silerim");
         Assert.Equal(HttpStatusCode.OK, (await commenter.Client.DeleteAsync($"/api/posts/{postId}/comments/{c2}")).StatusCode);
@@ -149,8 +150,9 @@ public class CommentTests
         Assert.Equal(1, like2.GetProperty("likeCount").GetInt32());
         await b.Client.PostAsync($"/api/posts/{postId}/comments/{id}/likes", null);
 
+        // Listedeki sayaç olayla güncellenir (yanıttaki sayı ise anında doğru)
+        await Helpers.Eventually(async () => (await (await a.Client.GetAsync($"/api/posts/{postId}/comments")).Json()).GetProperty("value")[0].GetProperty("likeCount").GetInt32() == 2);
         var asA = (await (await a.Client.GetAsync($"/api/posts/{postId}/comments")).Json()).GetProperty("value")[0];
-        Assert.Equal(2, asA.GetProperty("likeCount").GetInt32());
         Assert.True(asA.GetProperty("isLikedByMe").GetBoolean());
         var asOwner = (await (await owner.Client.GetAsync($"/api/posts/{postId}/comments")).Json()).GetProperty("value")[0];
         Assert.False(asOwner.GetProperty("isLikedByMe").GetBoolean());

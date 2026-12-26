@@ -1,3 +1,4 @@
+using Combince.Shared.Messaging;
 using Combince.Modules.Posts.Core.Abstractions;
 using Combince.Modules.Posts.Core.Features.Posts.Commands;
 using Combince.Modules.Posts.Core.Features.Posts.Queries.GetPosts;
@@ -16,8 +17,8 @@ public static class PostsModuleExtensions
 {
     public static IServiceCollection AddPostsModule(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddDbContext<PostsDbContext>(options =>
-            options.UseSqlServer(configuration.GetConnectionString("DefaultConnection")));
+        // SQL Server + transactional outbox (olaylar iş verisiyle aynı transaction'da yazılır, arka planda yayınlanır)
+        services.AddModuleDbContext<PostsDbContext>(configuration.GetConnectionString("DefaultConnection"));
 
         services.AddScoped<IPostsDbContext>(provider => provider.GetRequiredService<PostsDbContext>());
 

@@ -1,3 +1,5 @@
+using Combince.Shared.Core.Events.Modules.Interactions;
+using Combince.Shared.Core.Messaging;
 using System.Net;
 using Combince.Modules.PostComments.Core.Abstractions;
 using Combince.Modules.PostComments.Core.Common;
@@ -34,6 +36,9 @@ public record CommentSuccessResponse(Guid CommentId, string Message, bool Succes
 public static class CommentRules
 {
     public static string Clean(string? content) => (content ?? string.Empty).Trim();
+
+    /// <summary>Bildirimde gösterilecek kısa metin (en fazla 80 karakter).</summary>
+    public static string Preview(string content) => content.Length <= 80 ? content : content[..77].TrimEnd() + "...";
 }
 
 public class CreateCommentCommandValidator : AbstractValidator<CreateCommentCommand>
@@ -65,10 +70,12 @@ public class CreateCommentCommandHandler : IRequestHandler<CreateCommentCommand,
 
     public async Task<Result<CommentSuccessResponse>> Handle(CreateCommentCommand request, CancellationToken cancellationToken)
     {
-        if (await _posts.GetActivePostOwnerAsync(request.PostId, cancellationToken) == null)
+        var postOwnerId = await _posts.GetActivePostOwnerAsync(request.PostId, cancellationToken);
+        if (postOwnerId == null)
             return Result<CommentSuccessResponse>.Failure("Yorum yapılmak istenen kombin bulunamadı.", HttpStatusCode.NotFound);
 
         Guid? parentCommentId = null;
+        Guid? parentAuthorId = null;
         if (request.ParentCommentId.HasValue)
         {
             var parent = await _context.Comments.AsNoTracking()
@@ -78,10 +85,16 @@ public class CreateCommentCommandHandler : IRequestHandler<CreateCommentCommand,
                 return Result<CommentSuccessResponse>.Failure("Yanıtlanacak yorum bulunamadı.", HttpStatusCode.NotFound);
 
             parentCommentId = parent.ParentCommentId ?? parent.Id;
+            // Bildirim, kullanıcının yanıtladığı yorumun yazarına gider (tek seviyeye düzleştirilse de)
+            parentAuthorId = parent.UserId;
         }
 
         var comment = new Comment(request.PostId, request.UserId, CommentRules.Clean(request.Content), parentCommentId);
         _context.Comments.Add(comment);
+        // Yorum + olay tek transaction: postun yorum sayacı (Posts) ve bildirim (Social) bu olayla güncellenir
+        _context.AddIntegrationEvent(new CommentCreatedIntegrationEvent(
+            comment.Id, comment.PostId, postOwnerId.Value, comment.UserId, comment.ParentCommentId, parentAuthorId,
+            CommentRules.Preview(comment.Content), comment.CreatedAt));
         await _context.SaveChangesAsync(cancellationToken);
 
         var successMessage = _messageProvider.GetMessage("UserMessages", "PostCommentsMessages:CommentSavedSuccessfully");

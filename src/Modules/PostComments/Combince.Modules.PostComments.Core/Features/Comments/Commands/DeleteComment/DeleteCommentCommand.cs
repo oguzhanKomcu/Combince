@@ -1,3 +1,5 @@
+using Combince.Shared.Core.Events.Modules.Interactions;
+using Combince.Shared.Core.Messaging;
 using System.Net;
 using Combince.Modules.PostComments.Core.Abstractions;
 using Combince.Modules.PostComments.Core.Common;
@@ -61,6 +63,8 @@ public class DeleteCommentCommandHandler : IRequestHandler<DeleteCommentCommand,
         var likes = await _context.CommentLikes.Where(l => targetIds.Contains(l.CommentId)).ToListAsync(cancellationToken);
         foreach (var like in likes) like.SoftDelete();
 
+        // Sayaç (Posts) silinen yorum + yanıt kadar düşer, bu yorumlara ait bildirimler (Social) kalkar
+        _context.AddIntegrationEvent(new CommentDeletedIntegrationEvent(comment.Id, comment.PostId, targetIds, DateTime.UtcNow));
         await _context.SaveChangesAsync(cancellationToken);
 
         return Result<CommentDeleteSuccessResponse>.Success(new CommentDeleteSuccessResponse(

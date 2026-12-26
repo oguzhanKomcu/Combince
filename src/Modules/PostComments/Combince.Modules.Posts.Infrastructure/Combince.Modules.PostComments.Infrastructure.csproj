@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\Combince.Shared.Messaging\Combince.Shared.Messaging.csproj" />
     <ProjectReference Include="..\Combince.Modules.PostComments.Core\Combince.Modules.PostComments.Core.csproj" />
     <ProjectReference Include="..\..\..\Shared\Combince.Shared.Core\Combince.Shared.Core.csproj" />
   </ItemGroup>

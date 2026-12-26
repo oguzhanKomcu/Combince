@@ -1,41 +1,40 @@
-﻿using Combince.Modules.Social.Core.Features.Follows.Commands.FollowUser;
-using Combince.Modules.Users.Core.Abstractions;
-using Combince.Shared.Core.Events.Modules;
+using Combince.Modules.Social.Core.Features.Follows.Commands.FollowUser;
+using Combince.Modules.Users.Infrastructure.Persistence;
+using Combince.Shared.Core.Events.Modules.Follow;
+using Combince.Shared.Messaging;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
-using System.Threading.Tasks;
 
 namespace Combince.Modules.Users.Infrastructure.Consumers;
 
-public class UserFollowedConsumer : IConsumer<UserFollowedIntegrationEvent>
+/// <summary>
+/// Takipçi/takip edilen sayaçları. Her değişiklik tek atomik UPDATE (Count = Count ± 1) ve Inbox ile bir kez uygulanır:
+/// "oku, 1 ekle, yaz" yapılsaydı eşzamanlı takipler birbirini ezer, yeniden teslimler sayacı şişirirdi.
+/// </summary>
+public class UserFollowedConsumer :
+    IConsumer<UserFollowedIntegrationEvent>,
+    IConsumer<UserUnfollowedIntegrationEvent>
 {
-    private readonly IUsersDbContext _context;
+    private readonly UsersDbContext _db;
+    public UserFollowedConsumer(UsersDbContext db) => _db = db;
 
-    public UserFollowedConsumer(IUsersDbContext context)
-    {
-        _context = context;
-    }
-
-    public async Task Consume(ConsumeContext<UserFollowedIntegrationEvent> context)
-    {
-        var message = context.Message;
-
-        var follower = await _context.Users.AsQueryable()
-            .FirstOrDefaultAsync(u => u.Id == message.FollowerId, context.CancellationToken);
-
-        if (follower != null)
+    public Task Consume(ConsumeContext<UserFollowedIntegrationEvent> context) =>
+        Inbox.ProcessOnceAsync(_db, context, this, async ct =>
         {
-            follower.FollowingCount++;
-        }
+            var m = context.Message;
+            await _db.Users.Where(u => u.Id == m.FollowerId)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.FollowingCount, u => u.FollowingCount + 1), ct);
+            await _db.Users.Where(u => u.Id == m.FollowingId)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.FollowersCount, u => u.FollowersCount + 1), ct);
+        });
 
-        var following = await _context.Users.AsQueryable()
-            .FirstOrDefaultAsync(u => u.Id == message.FollowingId, context.CancellationToken);
-
-        if (following != null)
+    public Task Consume(ConsumeContext<UserUnfollowedIntegrationEvent> context) =>
+        Inbox.ProcessOnceAsync(_db, context, this, async ct =>
         {
-            following.FollowersCount++;
-        }
-
-        await _context.SaveChangesAsync(context.CancellationToken);
-    }
+            var m = context.Message;
+            await _db.Users.Where(u => u.Id == m.FollowerId && u.FollowingCount > 0)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.FollowingCount, u => u.FollowingCount - 1), ct);
+            await _db.Users.Where(u => u.Id == m.FollowingId && u.FollowersCount > 0)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.FollowersCount, u => u.FollowersCount - 1), ct);
+        });
 }

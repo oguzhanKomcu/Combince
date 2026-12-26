@@ -1,4 +1,6 @@
-﻿using Combince.Modules.Users.Core.Abstractions;
+using Combince.Shared.Core.Messaging;
+using Combince.Shared.Messaging;
+using Combince.Modules.Users.Core.Abstractions;
 using Combince.Modules.Users.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -14,10 +16,13 @@ namespace Combince.Modules.Users.Infrastructure.Persistence
         }
 
         public DbSet<User> Users => Set<User>();
+
+        public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
         public DbSet<UserRefreshToken> UserRefreshTokens => Set<UserRefreshToken>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            modelBuilder.AddOutboxAndInbox("users");
             base.OnModelCreating(modelBuilder);
 
             modelBuilder.HasDefaultSchema("users");

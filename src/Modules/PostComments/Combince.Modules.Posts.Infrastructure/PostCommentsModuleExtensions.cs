@@ -1,4 +1,5 @@
-﻿using Combince.Modules.PostComments.Core.Abstractions;
+using Combince.Shared.Messaging;
+using Combince.Modules.PostComments.Core.Abstractions;
 using Combince.Modules.PostComments.Core.Features.Comments.Commands.CreateComment;
 using Combince.Modules.PostComments.Core.Features.Comments.Commands.UpdateComment;
 using Combince.Modules.PostComments.Core.Features.Comments.Commands.DeleteComment;
@@ -19,10 +20,8 @@ public static class PostCommentsModuleExtensions
 {
     public static IServiceCollection AddPostCommentsModule(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddDbContext<PostCommentsDbContext>(options =>
-        {
-            options.UseSqlServer(configuration.GetConnectionString("DefaultConnection"));
-        });
+        // SQL Server + transactional outbox (olaylar iş verisiyle aynı transaction'da yazılır, arka planda yayınlanır)
+        services.AddModuleDbContext<PostCommentsDbContext>(configuration.GetConnectionString("DefaultConnection"));
 
         services.AddScoped<IPostCommentsDbContext>(provider => provider.GetRequiredService<PostCommentsDbContext>());
 

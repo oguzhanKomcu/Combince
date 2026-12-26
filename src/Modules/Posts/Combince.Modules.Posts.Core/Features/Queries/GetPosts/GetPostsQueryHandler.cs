@@ -61,23 +61,24 @@ public class GetPostsQueryHandler :
     }
 }
 
-/// <summary>Bir sayfa postu diğer modüllerden gelen verilerle TOPLU olarak (sayfa başına 4 sorgu, post başına 0) zenginleştirir.</summary>
+/// <summary>
+/// Bir sayfa postu diğer modüllerden gelen verilerle TOPLU olarak (sayfa başına en fazla 3 sorgu, post başına 0) zenginleştirir.
+/// Sayaçlar (ortalama, oy sayısı, yorum sayısı) postun üstünde hazır durur; olaylarla güncellenir, okuma anında sayılmaz.
+/// </summary>
 public class PostDtoEnricher
 {
     private readonly IMediaUrlBuilder _urls;
     private readonly IUserSummaryLookup _users;
     private readonly IUserRatingLookup _ratings;
     private readonly ISavedPostLookup _saved;
-    private readonly ICommentCountLookup _comments;
 
     public PostDtoEnricher(IMediaUrlBuilder urls, IUserSummaryLookup users, IUserRatingLookup ratings,
-        ISavedPostLookup saved, ICommentCountLookup comments)
+        ISavedPostLookup saved)
     {
         _urls = urls;
         _users = users;
         _ratings = ratings;
         _saved = saved;
-        _comments = comments;
     }
 
     public async Task<List<PostDto>> EnrichAsync(List<Post> posts, Guid? viewerId, CancellationToken ct)
@@ -89,7 +90,6 @@ public class PostDtoEnricher
 
         // Lookup'lar farklı DbContext'ler kullandığı için sıralı çalıştırıyoruz (her biri tek, indeksli sorgu)
         var authors = await _users.GetSummariesAsync(authorIds, ct);
-        var commentCounts = await _comments.GetCommentCountsAsync(postIds, ct);
         IReadOnlyDictionary<Guid, double> myScores = new Dictionary<Guid, double>();
         IReadOnlySet<Guid> saved = new HashSet<Guid>();
         if (viewerId.HasValue)
@@ -115,7 +115,7 @@ public class PostDtoEnricher
                 Username = author?.Username,
                 FullName = author?.FullName,
                 UserAvatarUrl = author?.ProfilePictureUrl,
-                CommentsCount = commentCounts.TryGetValue(p.Id, out var c) ? c : 0,
+                CommentsCount = p.CommentCount,
                 MyRating = myScores.TryGetValue(p.Id, out var s) ? s : null,
                 IsSaved = saved.Contains(p.Id),
                 IsOwner = viewerId.HasValue && viewerId.Value == p.UserId

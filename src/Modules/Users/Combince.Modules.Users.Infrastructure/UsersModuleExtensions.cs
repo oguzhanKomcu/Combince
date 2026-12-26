@@ -1,4 +1,5 @@
-﻿using Combince.Modules.Users.Core.Abstractions;
+using Combince.Shared.Messaging;
+using Combince.Modules.Users.Core.Abstractions;
 using Combince.Modules.Users.Core.Features.Users.Commands.RegisterUser;
 using Combince.Modules.Users.Infrastructure.Consumers;
 using Combince.Modules.Users.Infrastructure.Persistence;
@@ -17,8 +18,8 @@ public static class UsersModuleExtensions
 {
     public static IServiceCollection AddUsersModule(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddDbContext<UsersDbContext>(options =>
-            options.UseSqlServer(configuration.GetConnectionString("DefaultConnection")));
+        // SQL Server + transactional outbox (olaylar iş verisiyle aynı transaction'da yazılır, arka planda yayınlanır)
+        services.AddModuleDbContext<UsersDbContext>(configuration.GetConnectionString("DefaultConnection"));
 
         services.AddScoped<IUsersDbContext>(provider => provider.GetRequiredService<UsersDbContext>());
         services.AddScoped<IPasswordHasher, PasswordHasher>();

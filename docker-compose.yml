@@ -34,6 +34,23 @@ services:
     ports:
       - "63791:6379"
 
+  # Mesaj kuyruğu: etkileşim olayları (puan, yorum, beğeni, takip) burada kalıcı kuyruklarda taşınır.
+  # Yönetim paneli: http://localhost:15672 (combince / CombinceRabbit123!)
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: combince-rabbitmq
+    environment:
+      - RABBITMQ_DEFAULT_USER=combince
+      - RABBITMQ_DEFAULT_PASS=CombinceRabbit123!
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   api:
     image: combince-host-api:latest
     container_name: combince-host-api
@@ -48,6 +65,7 @@ services:
       - ConnectionStrings__DefaultConnection=Server=db;Database=CombinceDb;User Id=sa;Password=CombincePassword123!;TrustServerCertificate=True;
       - ConnectionStrings__MongoConnection=mongodb://combince_admin:CombinceMongo123!@mongo:27017
       - ConnectionStrings__RedisConnection=redis:6379,password=CombinceRedis123!,abortConnect=false
+      - ConnectionStrings__RabbitMq=amqp://combince:CombinceRabbit123!@rabbitmq:5672
       - Media__RootPath=/app/media
       # Mobil emülatörün erişeceği adres (gerekirse CDN adresi)
       - Media__PublicBaseUrl=http://localhost:5041
@@ -58,6 +76,8 @@ services:
         condition: service_healthy
       mongo:
         condition: service_started
+      rabbitmq:
+        condition: service_healthy
       redis:
         condition: service_started
 

@@ -2,7 +2,8 @@ using System.Net;
 using Combince.Modules.Ratings.Core.Abstractions;
 using Combince.Modules.Ratings.Core.Common;
 using Combince.Modules.Ratings.Core.Features.Ratings.Commands.RatePost;
-using Combince.Shared.Core.Abstractions;
+using Combince.Shared.Core.Events.Modules.Interactions;
+using Combince.Shared.Core.Messaging;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,13 +15,8 @@ public record RemoveRatingCommand(Guid PostId, Guid UserId) : IRequest<Result<Ra
 public class RemoveRatingCommandHandler : IRequestHandler<RemoveRatingCommand, Result<RatingSuccessResponse>>
 {
     private readonly IRatingsDbContext _context;
-    private readonly IEventBus _eventBus;
 
-    public RemoveRatingCommandHandler(IRatingsDbContext context, IEventBus eventBus)
-    {
-        _context = context;
-        _eventBus = eventBus;
-    }
+    public RemoveRatingCommandHandler(IRatingsDbContext context) => _context = context;
 
     public async Task<Result<RatingSuccessResponse>> Handle(RemoveRatingCommand request, CancellationToken cancellationToken)
     {
@@ -33,10 +29,11 @@ public class RemoveRatingCommandHandler : IRequestHandler<RemoveRatingCommand, R
         if (rating != null)
         {
             rating.SoftDelete();
+            _context.AddIntegrationEvent(new PostRatingRemovedIntegrationEvent(request.PostId, request.UserId, DateTime.UtcNow));
             await _context.SaveChangesAsync(cancellationToken);
         }
 
-        var (avg, total) = await RatingAggregates.PublishAsync(_context, _eventBus, request.PostId, cancellationToken);
+        var (avg, total) = await RatingAggregates.ComputeAsync(_context, request.PostId, cancellationToken);
         return Result<RatingSuccessResponse>.Success(new RatingSuccessResponse("Puanın geri çekildi.", true)
         {
             AverageRating = avg,

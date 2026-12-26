@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -13,6 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\Combince.Shared.Messaging\Combince.Shared.Messaging.csproj" />
     <ProjectReference Include="..\..\..\Shared\Combince.Shared.Infrastructure\Combince.Shared.Infrastructure.csproj" />
     <ProjectReference Include="..\Combince.Modules.Ratings.Core\Combince.Modules.Ratings.Core.csproj" />
   </ItemGroup>

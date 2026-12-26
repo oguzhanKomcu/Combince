@@ -4,7 +4,8 @@ using Combince.Modules.Ratings.Core.Common;
 using Combince.Modules.Ratings.Core.Entities;
 using Combince.Shared.Core.Abstractions;
 using Combince.Shared.Core.Contracts;
-using Combince.Shared.Core.Events.Modules.PostRating;
+using Combince.Shared.Core.Events.Modules.Interactions;
+using Combince.Shared.Core.Messaging;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,12 @@ namespace Combince.Modules.Ratings.Core.Features.Ratings.Commands.RatePost;
 //  4. Kullanıcı bir kombine tek oy verir; tekrar puan verirse oyu güncellenir.
 //  5. Kullanıcı oyunu geri çekebilir; geri çekilen oy ortalamaya katılmaz.
 //  6. Ortalama 1 ondalığa yuvarlanır ve posta/kullanıcı skoruna olayla yansıtılır.
+//
+// AKIŞ (event-driven):
+//  İstek: oy satırı + PostRated olayı aynı transaction'da yazılır (outbox) -> kullanıcıya hemen döner.
+//  Arka plan: Ratings ortalamayı hesaplar -> PostRatingUpdated -> Posts kartı günceller -> UserRatingUpdated
+//             -> Users profil skorunu günceller. Social aynı PostRated olayından bildirimi üretir.
+//  Yanıttaki ortalama, istemcinin anında göstermesi için aynı istekte okunur (yazma değil, okuma).
 // ─────────────────────────────────────────────────────────────────────────────
 
 public record RatePostCommand(Guid PostId, Guid UserId, double Score) : IRequest<Result<RatingSuccessResponse>>;
@@ -54,14 +61,12 @@ public class RatePostCommandValidator : AbstractValidator<RatePostCommand>
 public class RatePostCommandHandler : IRequestHandler<RatePostCommand, Result<RatingSuccessResponse>>
 {
     private readonly IRatingsDbContext _context;
-    private readonly IEventBus _eventBus;
     private readonly ILocalizedMessageProvider _messageProvider;
     private readonly IPostLookup _posts;
 
-    public RatePostCommandHandler(IRatingsDbContext context, IEventBus eventBus, ILocalizedMessageProvider messageProvider, IPostLookup posts)
+    public RatePostCommandHandler(IRatingsDbContext context, ILocalizedMessageProvider messageProvider, IPostLookup posts)
     {
         _context = context;
-        _eventBus = eventBus;
         _messageProvider = messageProvider;
         _posts = posts;
     }
@@ -80,6 +85,7 @@ public class RatePostCommandHandler : IRequestHandler<RatePostCommand, Result<Ra
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(r => r.PostId == request.PostId && r.UserId == request.UserId, cancellationToken);
 
+        double? previousScore = existing is { IsActive: true } ? existing.Score : null;
         if (existing == null)
             _context.PostRatings.Add(new PostRating(request.PostId, request.UserId, request.Score));
         else if (existing.IsActive)
@@ -87,20 +93,37 @@ public class RatePostCommandHandler : IRequestHandler<RatePostCommand, Result<Ra
         else
             existing.Reactivate(request.Score);
 
+        // Aynı puan tekrar gönderildiyse (çift dokunma) olay üretme: ortalama ve bildirim değişmez
+        bool changed = previousScore == null || Math.Abs(previousScore.Value - request.Score) > 1e-9;
+        OutboxMessage? evt = null;
+        if (changed)
+        {
+            evt = OutboxMessage.From(new PostRatedIntegrationEvent(request.PostId, ownerId.Value, request.UserId,
+                request.Score, previousScore, DateTime.UtcNow));
+            _context.OutboxMessages.Add(evt);
+        }
+
         try
         {
             await _context.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException)
         {
-            // Aynı anda iki istek: unique index (PostId, UserId) ikinciyi reddeder -> güncelleme olarak tekrar dene
+            // Aynı anda iki istek: unique index (PostId, UserId) ikinciyi reddeder -> kazananın üstüne güncelleme olarak yaz
+            foreach (var entry in _context.PostRatings.Local.Where(r => r.PostId == request.PostId && r.UserId == request.UserId).ToList())
+                _context.PostRatings.Entry(entry).State = EntityState.Detached;
+            if (evt != null) _context.OutboxMessages.Entry(evt).State = EntityState.Detached;
+
             var winner = await _context.PostRatings.IgnoreQueryFilters()
                 .FirstAsync(r => r.PostId == request.PostId && r.UserId == request.UserId, cancellationToken);
+            double? winnerScore = winner.IsActive ? winner.Score : null;
             winner.Reactivate(request.Score);
+            _context.AddIntegrationEvent(new PostRatedIntegrationEvent(request.PostId, ownerId.Value, request.UserId,
+                request.Score, winnerScore, DateTime.UtcNow));
             await _context.SaveChangesAsync(cancellationToken);
         }
 
-        var (avg, total) = await RatingAggregates.PublishAsync(_context, _eventBus, request.PostId, cancellationToken);
+        var (avg, total) = await RatingAggregates.ComputeAsync(_context, request.PostId, cancellationToken);
 
         var successMessage = _messageProvider.GetMessage("UserMessages", "RatingsMessages:RatingSavedSuccessfully");
         return Result<RatingSuccessResponse>.Success(new RatingSuccessResponse(successMessage, true)
@@ -114,8 +137,8 @@ public class RatePostCommandHandler : IRequestHandler<RatePostCommand, Result<Ra
 
 public static class RatingAggregates
 {
-    /// <summary>Ortalamayı veritabanında hesaplar (tüm puanları belleğe çekmez) ve olayı yayınlar.</summary>
-    public static async Task<(double avg, int total)> PublishAsync(IRatingsDbContext context, IEventBus bus, Guid postId, CancellationToken ct)
+    /// <summary>Ortalamayı veritabanında hesaplar (tüm puanları belleğe çekmez).</summary>
+    public static async Task<(double avg, int total)> ComputeAsync(IRatingsDbContext context, Guid postId, CancellationToken ct)
     {
         var agg = await context.PostRatings
             .Where(r => r.PostId == postId)
@@ -126,7 +149,6 @@ public static class RatingAggregates
         int total = agg?.Count ?? 0;
         double avg = total > 0 ? Math.Round(agg!.Avg, 1, MidpointRounding.AwayFromZero) : 0;
 
-        await bus.PublishAsync(new PostRatingUpdatedIntegrationEvent(postId, avg, total), ct);
         return (avg, total);
     }
 }

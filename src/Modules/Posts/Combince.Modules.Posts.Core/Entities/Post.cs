@@ -31,6 +31,13 @@ public class Post
     public List<string> Tags { get; private set; } = new();
     public double AverageRating { get; private set; }
     public int TotalVotes { get; private set; }
+    /// <summary>Ortalamanın hangi ana ait hesaptan geldiği. Sırasız gelen eski hesaplar bununla yok sayılır.</summary>
+    public DateTime? RatingSummaryAt { get; private set; }
+    /// <summary>
+    /// Aktif yorum + yanıt sayısı. Feed'de her post için COUNT(*) atmamak için tutulan sayaç (denormalizasyon);
+    /// PostComments modülünün CommentCreated/CommentDeleted olaylarıyla güncellenir.
+    /// </summary>
+    public int CommentCount { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime? UpdatedAt { get; private set; }
     public bool IsActive { get; private set; }

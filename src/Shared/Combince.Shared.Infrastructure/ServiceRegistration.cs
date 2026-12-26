@@ -45,22 +45,48 @@ public static class ServiceRegistration
                 .WithNewtonsoftJsonSerializer(); // Doğrudan extension metot ile serileştiriciyi bağlıyoruz
         }
 
-        // 4. MassTransit In-Memory Event Bus Ayarı
+        // 4. Mesaj kuyruğu (MassTransit)
+        // Olaylar modüllerin outbox tablolarından OutboxProcessor ile buraya iletilir.
+        // ConnectionStrings:RabbitMq tanımlıysa RabbitMQ (kalıcı kuyruk, birden çok API örneği, üretim),
+        // değilse bellek içi taşıyıcı (geliştirme/test) kullanılır. Kod iki durumda da aynıdır.
+        var rabbitConnectionString = configuration.GetConnectionString("RabbitMq");
         services.AddMassTransit(x =>
         {
-            x.AddConsumer<UserRatingUpdatedConsumer>();
-            x.AddConsumer<UserRegisteredIntegrationConsumer>();
-            x.AddConsumer<Combince.Modules.Users.Infrastructure.Consumers.UserFollowedConsumer>();
-            x.AddConsumer<Combince.Modules.Users.Infrastructure.Consumers.UserUnfollowedConsumer>();
-            // Tüm assembly'leri körü körüne taramak yerine, sadece "Combince" ile başlayan projeleri tara diyoruz
+            x.SetKebabCaseEndpointNameFormatter();
+            // Sadece "Combince" ile başlayan projelerdeki tüketicileri tara
             x.AddConsumers(AppDomain.CurrentDomain.GetAssemblies()
                 .Where(a => a.FullName != null && a.FullName.StartsWith("Combince"))
                 .ToArray());
 
-            x.UsingInMemory((context, cfg) =>
+            void ConfigureReliability(IBusFactoryConfigurator cfg)
             {
-                cfg.ConfigureEndpoints(context);
-            });
+                // Geçici hata (kilitlenme, bağlantı kopması) -> kısa aralıklarla tekrar dene.
+                // Hâlâ olmuyorsa mesaj dakikalar sonra yeniden teslim edilir; tüketiciler Inbox ile idempotenttir.
+                cfg.UseDelayedRedelivery(r => r.Intervals(TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(10)));
+                cfg.UseMessageRetry(r => r.Exponential(5, TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200)));
+            }
+
+            if (!string.IsNullOrWhiteSpace(rabbitConnectionString))
+            {
+                x.AddDelayedMessageScheduler();
+                x.UsingRabbitMq((context, cfg) =>
+                {
+                    cfg.Host(new Uri(rabbitConnectionString));
+                    cfg.UseDelayedMessageScheduler();
+                    ConfigureReliability(cfg);
+                    cfg.ConfigureEndpoints(context);
+                });
+            }
+            else
+            {
+                x.AddDelayedMessageScheduler();
+                x.UsingInMemory((context, cfg) =>
+                {
+                    cfg.UseDelayedMessageScheduler();
+                    ConfigureReliability(cfg);
+                    cfg.ConfigureEndpoints(context);
+                });
+            }
         });
 
         return services;

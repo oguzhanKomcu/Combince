@@ -1,3 +1,5 @@
+using Combince.Shared.Core.Messaging;
+using Combince.Shared.Messaging;
 using System.Threading;
 using System.Threading.Tasks;
 using Combince.Modules.PostComments.Core.Abstractions;
@@ -13,10 +15,13 @@ public class PostCommentsDbContext : DbContext, IPostCommentsDbContext
     }
 
     public DbSet<Comment> Comments => Set<Comment>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<CommentLike> CommentLikes => Set<CommentLike>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.AddOutboxAndInbox("comments");
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.Entity<Comment>(builder =>

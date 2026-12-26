@@ -10,5 +10,6 @@ namespace Combince.Shared.Core.Events.Modules.PostRating
     public record UserRatingUpdatedIntegrationEvent(
         Guid UserId,
         double GlobalScore,
-        int TotalVotesReceived);
+        int TotalVotesReceived,
+        DateTime ComputedAt = default);
 }

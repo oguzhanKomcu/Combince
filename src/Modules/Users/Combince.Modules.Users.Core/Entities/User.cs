@@ -24,6 +24,8 @@ public class User
     public string? ProfilePictureUrl { get; private set; }
     public string? Bio { get; private set; }
     public double UserScore { get;  set; }
+    /// <summary>Skorun hangi ana ait hesaptan geldiği (sırasız gelen eski olayları yok saymak için).</summary>
+    public DateTime? UserScoreUpdatedAt { get; set; }
     public DateTime CreatedAt { get; private set; }
     public bool IsActive { get; private set; }
     public int FollowersCount { get; set; } = 0;

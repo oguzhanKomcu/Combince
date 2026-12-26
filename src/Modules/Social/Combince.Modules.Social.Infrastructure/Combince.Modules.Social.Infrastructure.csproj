@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\Combince.Shared.Messaging\Combince.Shared.Messaging.csproj" />
     <ProjectReference Include="..\Combince.Modules.Social.Core\Combince.Modules.Social.Core.csproj" />
   </ItemGroup>
 

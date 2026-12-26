@@ -1,4 +1,5 @@
-﻿using System.Net;
+using Combince.Shared.Core.Messaging;
+using System.Net;
 using Combince.Modules.Users.Core.Abstractions;
 using Combince.Modules.Users.Core.Common;
 using Combince.Modules.Users.Core.Events;
@@ -32,20 +33,17 @@ public class LoginUserCommandHandler : IRequestHandler<LoginUserCommand, Result<
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtTokenService _tokenService;
     private readonly ILocalizedMessageProvider _messageProvider;
-    private readonly IEventBus _eventBus;
 
     public LoginUserCommandHandler(
         IUsersDbContext context,
         IPasswordHasher passwordHasher,
         IJwtTokenService tokenService,
-        ILocalizedMessageProvider messageProvider,
-        IEventBus eventBus)
+        ILocalizedMessageProvider messageProvider)
     {
         _context = context;
         _passwordHasher = passwordHasher;
         _tokenService = tokenService;
         _messageProvider = messageProvider;
-        _eventBus = eventBus;
     }
 
     public async Task<Result<LoginResponse>> Handle(LoginUserCommand request, CancellationToken cancellationToken)
@@ -74,13 +72,11 @@ public class LoginUserCommandHandler : IRequestHandler<LoginUserCommand, Result<
 
         user.AddRefreshToken(refreshTokenString, refreshTokenExpiresAt);
 
-        await _context.SaveChangesAsync(cancellationToken);
-
-        await _eventBus.PublishAsync(new UserLoggedInIntegrationEvent(
+        _context.AddIntegrationEvent(new UserLoggedInIntegrationEvent(
             user.Id,
             user.Username,
-            user.Email
-        ), cancellationToken);
+            user.Email));
+        await _context.SaveChangesAsync(cancellationToken);
 
         var response = new LoginResponse(accessToken, refreshTokenString, refreshTokenExpiresAt);
         return Result<LoginResponse>.Success(response);

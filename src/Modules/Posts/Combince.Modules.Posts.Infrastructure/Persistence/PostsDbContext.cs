@@ -1,3 +1,5 @@
+using Combince.Shared.Core.Messaging;
+using Combince.Shared.Messaging;
 using Combince.Modules.Posts.Core.Abstractions;
 using Combince.Modules.Posts.Core.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -10,8 +12,11 @@ public class PostsDbContext : DbContext, IPostsDbContext
 
     public DbSet<Post> Posts => Set<Post>();
 
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.AddOutboxAndInbox("posts");
         modelBuilder.HasDefaultSchema("posts");
 
         modelBuilder.Entity<Post>(entity =>
