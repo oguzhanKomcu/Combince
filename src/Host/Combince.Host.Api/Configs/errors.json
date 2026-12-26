@@ -45,6 +45,7 @@
       "UsernameNotEmpty": "Kullanıcı adı boş geçilemez.",
       "UsernameMinLength": "Kullanıcı adı en az 3 karakter olmalıdır.",
       "UsernameInvalidChars": "Kullanıcı adı sadece harf, rakam ve alt çizgi içerebilir.",
+      "UsernameMaxLength": "Kullanıcı adı en fazla 30 karakter olabilir.",
       "PasswordMinLength": "Şifre en az 6 karakter olmalıdır.",
       "CurrentPasswordNotEmpty": "Mevcut şifreniz boş geçilemez.",
       "NewPasswordNotEmpty": "Yeni şifre boş geçilemez.",

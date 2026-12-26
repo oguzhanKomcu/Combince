@@ -63,6 +63,15 @@ public static class BusinessRules
         public const int FinalizeLookbackWeeks = 4;
     }
 
+    public static class Users
+    {
+        public const int UsernameMinLength = 3;
+        public const int UsernameMaxLength = 30;
+        public const int FullNameMaxLength = 100;
+        public const int BioMaxLength = 500;
+        public const int AvatarSize = 512;          // profil fotoğrafı kare, 512x512 WebP
+    }
+
     public static class RateLimits
     {
         public const string Uploads = "uploads";     // 10 yükleme / 10 dk

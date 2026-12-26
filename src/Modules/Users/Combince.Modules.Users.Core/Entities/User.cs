@@ -36,12 +36,18 @@ public class User
     public IReadOnlyCollection<UserRefreshToken> RefreshTokens => _refreshTokens.AsReadOnly();
 
 
+    /// <summary>Sadece gönderilen alanlar değişir (null = dokunma, boş metin = temizle).</summary>
     public void UpdateProfile(string? fullName, string? bio, string? profilePictureUrl)
     {
-        FullName = fullName;
-        Bio = bio;
-        ProfilePictureUrl = profilePictureUrl;
+        if (fullName != null) FullName = string.IsNullOrWhiteSpace(fullName) ? null : fullName.Trim();
+        if (bio != null) Bio = string.IsNullOrWhiteSpace(bio) ? null : bio.Trim();
+        if (profilePictureUrl != null) ProfilePictureUrl = string.IsNullOrWhiteSpace(profilePictureUrl) ? null : profilePictureUrl;
     }
+
+    /// <param name="username">Doğrulanmış ve küçük harfe çevrilmiş kullanıcı adı.</param>
+    public void ChangeUsername(string username) => Username = username;
+
+    public void SetProfilePicture(string url) => ProfilePictureUrl = url;
 
     public void AddRefreshToken(string token, DateTime expiresAt)
     {
