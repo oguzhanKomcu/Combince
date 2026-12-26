@@ -1,4 +1,6 @@
-﻿using System;
+using Combince.Shared.Core.Contracts;
+using Combince.Shared.Core.Messaging;
+using System;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
@@ -38,16 +40,16 @@ public class FollowUserCommandValidator : AbstractValidator<FollowUserCommand>
 public class FollowUserCommandHandler : IRequestHandler<FollowUserCommand, Result<FollowUserResponse>>
 {
     private readonly ISocialDbContext _context;
-    private readonly IEventBus _eventBus;
+    private readonly IUserSummaryLookup _users;
     private readonly ILocalizedMessageProvider _messageProvider;
 
     public FollowUserCommandHandler(
         ISocialDbContext context,
-        IEventBus eventBus,
+        IUserSummaryLookup users,
         ILocalizedMessageProvider messageProvider)
     {
         _context = context;
-        _eventBus = eventBus;
+        _users = users;
         _messageProvider = messageProvider;
     }
 
@@ -56,23 +58,42 @@ public class FollowUserCommandHandler : IRequestHandler<FollowUserCommand, Resul
         bool isAlreadyFollowing = await _context.Follows
             .AnyAsync(f => f.FollowerId == request.FollowerId && f.FollowingId == request.FollowingId, cancellationToken);
 
+        // Kural: takip idempotenttir (çift dokunma hata üretmez)
         if (isAlreadyFollowing)
         {
-            var alreadyFollowingMsg = _messageProvider.GetUserMessage("Social:AlreadyFollowingThisUser");
-            return Result<FollowUserResponse>.Failure(alreadyFollowingMsg, HttpStatusCode.BadRequest);
+            var existingId = await _context.Follows.Where(f => f.FollowerId == request.FollowerId && f.FollowingId == request.FollowingId).Select(f => f.Id).FirstAsync(cancellationToken);
+            return Result<FollowUserResponse>.Success(new FollowUserResponse(existingId));
         }
 
+        // Kural: takip edilecek kullanıcı sistemde olmalı.
+        // Kaynak Users modülüdür (SocialUsers kopyası olayla sonradan dolar; yeni kayıt olmuş kullanıcıyı da bulabilmek için).
+        var target = await _users.GetSummariesAsync(new[] { request.FollowingId }, cancellationToken);
+        if (!target.ContainsKey(request.FollowingId))
+            return Result<FollowUserResponse>.Failure("Takip edilmek istenen kullanıcı bulunamadı.", HttpStatusCode.NotFound);
+
         var follow = new Follow(request.FollowerId, request.FollowingId);
+        _context.Follows.Add(follow);
 
-        await _context.Follows.AddAsync(follow, cancellationToken);
-        await _context.SaveChangesAsync(cancellationToken);
-
-        await _eventBus.PublishAsync(new UserFollowedIntegrationEvent(
+        // Takip kaydı ve "takip edildi" olayı tek transaction'da yazılır (outbox).
+        // Sayaçlar (Users) ve bildirim (Social) bu olayı asenkron tüketir.
+        _context.AddIntegrationEvent(new UserFollowedIntegrationEvent(
             follow.Id,
             follow.FollowerId,
             follow.FollowingId,
-            follow.CreatedAt
-        ), cancellationToken);
+            follow.CreatedAt));
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Çift dokunma: eşzamanlı ikinci istek unique index'e takılır. Sonuç zaten "takip ediliyor", olay da bir kez yazıldı.
+            var winnerId = await _context.Follows.Where(f => f.FollowerId == request.FollowerId && f.FollowingId == request.FollowingId)
+                .Select(f => f.Id).FirstOrDefaultAsync(cancellationToken);
+            if (winnerId == Guid.Empty) throw;
+            return Result<FollowUserResponse>.Success(new FollowUserResponse(winnerId));
+        }
 
         var response = new FollowUserResponse(follow.Id);
         return Result<FollowUserResponse>.Success(response);

@@ -1,3 +1,5 @@
+using Combince.Shared.Core.Messaging;
+using Combince.Shared.Messaging;
 using Combince.Modules.Ratings.Core.Abstractions;
 using Combince.Modules.Ratings.Core.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +13,8 @@ public class RatingsDbContext : DbContext, IRatingsDbContext
 
     public DbSet<PostRating> PostRatings => Set<PostRating>();
 
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         optionsBuilder.ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));
@@ -19,6 +23,7 @@ public class RatingsDbContext : DbContext, IRatingsDbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.AddOutboxAndInbox("ratings");
         modelBuilder.HasDefaultSchema("ratings");
 
         modelBuilder.Entity<PostRating>(builder =>

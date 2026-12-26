@@ -93,6 +93,26 @@ Cursor-based sayfalamalı ana akış (feed) gönderilerini getirir.
 - **Query Params:**
   - `cursor`: string (Opsiyonel, sonraki sayfa cursor'ı)
   - `pageSize`: int (Varsayılan: 10)
+  - `tag`: string (Opsiyonel, sadece bu etiketi taşıyan gönderiler)
+
+### **GET** `/api/Posts/hashtags`
+Gündemdeki / en çok kullanılan etiketler.
+- **Query Params:** `sort` (0 = gündem, son 7 gün; 1 = tüm zamanlar), `audience` (opsiyonel), `limit`
+
+### **GET** `/api/Posts/leaderboard`
+Günün / haftanın / ayın en iyi gönderileri (Türkiye saatiyle takvim dönemi).
+- **Query Params:** `period` (0 = bugün, 1 = bu hafta, 2 = bu ay), `audience` (opsiyonel), `limit` (en fazla 50)
+- **Kural:** Bayes ortalaması `(v·R + 5·5.5)/(v+5)`, en az 2 oy. Sabitler `BusinessRules.Leaderboard` içinde.
+- **Yanıt:** `period`, `periodStart`, `resetsAt`, `minVotes`, `entries[{ rank, score, post }]`
+
+### **GET** `/api/Posts/themes/current`
+Bu haftanın teması. Katılmak için hafta bitmeden gönderiye temanın etiketi eklenir.
+- **Yanıt:** `key` (uygulamadaki çeviri anahtarı), `tag`, `weekStart`, `endsAt`, `minVotes`, `entryCount`, `myEntryCount`, `entries[{ rank, score, post }]` (sıralamayla aynı kural), `lastWeek` (geçen haftanın sonucu)
+- Temalar `WeeklyThemeCatalog` listesinden haftaya göre sırayla döner. Biten hafta arka planda (10 dk’da bir) ya da bu istek geldiğinde kapanır; sonuç `posts.ThemeResults` tablosuna bir kez yazılır.
+
+### **GET** `/api/Posts/themes/badges/{userId}`
+Kullanıcının kazandığı haftalık tema rozetleri, en yeni önce.
+- **Yanıt:** `[{ key, tag, weekStart, entryCount, winnerPostId, winnerUserId, winnerUsername, winnerThumbnailUrl, winnerAverage, winnerVotes }]`
 
 ---
 

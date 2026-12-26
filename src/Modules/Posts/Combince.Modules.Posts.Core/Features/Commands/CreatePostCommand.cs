@@ -1,81 +1,100 @@
-﻿using Combince.Modules.Posts.Core.Abstractions;
-using Combince.Modules.Posts.Core.Common; // Her modülün kendi bağımsız Result yapısı
+using Combince.Modules.Posts.Core.Abstractions;
+using Combince.Modules.Posts.Core.Common;
 using Combince.Modules.Posts.Core.Entities;
+using Combince.Shared.Core.Contracts;
+using FluentValidation;
 using MediatR;
-using Microsoft.AspNetCore.Http;
-using System;
 using System.Net;
 
 namespace Combince.Modules.Posts.Core.Features.Posts.Commands;
 
-// İstemciye (React Native) hem orijinal hem de optimize edilmiş thumbnail linkini teslim ediyoruz
-public record CreatePostResponse(Guid PostId, string MediaUrl, string ThumbnailUrl);
+public record CreatePostResponse(
+    Guid PostId,
+    string MediaUrl,
+    string? ThumbnailUrl,
+    bool IsVideo,
+    int Width,
+    int Height,
+    string? PlaceholderColor,
+    double? DurationSeconds);
 
+/// <param name="UserId">Her zaman JWT'den gelir, istemciden alınmaz.</param>
 public record CreatePostCommand(
     Guid UserId,
-    string Description,
-    IFormFile File,
-    List<string> Tags) : IRequest<Result<CreatePostResponse>>;
+    string? Description,
+    MediaUpload File,
+    MediaUpload? Poster,
+    List<string>? Tags,
+    PostAudience Audience = PostAudience.Unisex) : IRequest<Result<CreatePostResponse>>;
+
+public class CreatePostCommandValidator : AbstractValidator<CreatePostCommand>
+{
+    public CreatePostCommandValidator()
+    {
+        RuleFor(x => x.UserId).NotEmpty().WithMessage("Geçerli bir kullanıcı kimliği bulunamadı.");
+        RuleFor(x => x.File).NotNull().WithMessage("Bir resim veya video seçmelisin.");
+        RuleFor(x => x.Description)
+            .MaximumLength(BusinessRules.Posts.DescriptionMaxLength)
+            .WithMessage($"Açıklama en fazla {BusinessRules.Posts.DescriptionMaxLength} karakter olabilir.");
+        RuleFor(x => x.Tags)
+            .Must(t => TagNormalizer.CountRaw(t) <= BusinessRules.Posts.MaxTags)
+            .WithMessage($"En fazla {BusinessRules.Posts.MaxTags} etiket ekleyebilirsin.");
+        RuleFor(x => x.Audience).IsInEnum().WithMessage("Geçersiz kategori.");
+    }
+}
 
 public class CreatePostCommandHandler : IRequestHandler<CreatePostCommand, Result<CreatePostResponse>>
 {
     private readonly IPostsDbContext _context;
     private readonly IMediaService _mediaService;
+    private readonly IMediaUrlBuilder _urls;
 
-    public CreatePostCommandHandler(IPostsDbContext context, IMediaService mediaService)
+    public CreatePostCommandHandler(IPostsDbContext context, IMediaService mediaService, IMediaUrlBuilder urls)
     {
         _context = context;
         _mediaService = mediaService;
+        _urls = urls;
     }
 
     public async Task<Result<CreatePostResponse>> Handle(CreatePostCommand request, CancellationToken cancellationToken)
     {
-        if (request.File == null || request.File.Length == 0)
-        {
-            return Result<CreatePostResponse>.Failure("Dosya yüklenmesi zorunludur.", HttpStatusCode.BadRequest);
-        }
-
-        string contentType = request.File.ContentType?.ToLowerInvariant() ?? string.Empty;
-        string fileName = request.File.FileName?.ToLowerInvariant() ?? string.Empty;
-
-        bool isVideo = contentType.Contains("video") ||
-                       fileName.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
-                       fileName.EndsWith(".mov", StringComparison.OrdinalIgnoreCase);
-
-        string uploadedMediaUrl;
+        PostMedia media;
         try
         {
-            uploadedMediaUrl = await _mediaService.UploadAsync(request.File, "posts", cancellationToken);
+            media = await _mediaService.ProcessAndStoreAsync(request.File, request.Poster, cancellationToken);
         }
-        catch (Exception ex)
+        catch (MediaValidationException ex)
         {
-            return Result<CreatePostResponse>.Failure($"Dosya yüklenirken hata oluştu: {ex.Message}", HttpStatusCode.InternalServerError);
+            return Result<CreatePostResponse>.Failure(ex.Message, (HttpStatusCode)ex.StatusCode);
         }
 
         var post = new Post(
             request.UserId,
-            request.Description,
-            uploadedMediaUrl,
-            isVideo,
-            request.Tags
-        );
+            (request.Description ?? string.Empty).Trim(),
+            media,
+            TagNormalizer.Merge(request.Tags, request.Description),
+            request.Audience);
 
-        _context.Posts.Add(post);
-        await _context.SaveChangesAsync(cancellationToken);
-
-        var mediaUrl = post.MediaUrl;
-        string thumbnailUrl = mediaUrl;
-
-        if (!post.IsVideo && !string.IsNullOrEmpty(mediaUrl))
+        try
         {
-            string directory = mediaUrl.Substring(0, mediaUrl.LastIndexOf('/') + 1);
-            string pureFileName = Path.GetFileNameWithoutExtension(mediaUrl);
-            string ext = Path.GetExtension(mediaUrl);
-
-            thumbnailUrl = $"{directory}{pureFileName}_thumb{ext}";
+            _context.Posts.Add(post);
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            // Veritabanına yazılamadıysa diskte sahipsiz dosya bırakma
+            await _mediaService.DeleteAsync(media, CancellationToken.None);
+            throw;
         }
 
-        var response = new CreatePostResponse(post.Id, mediaUrl, thumbnailUrl);
-        return Result<CreatePostResponse>.Success(response);
+        return Result<CreatePostResponse>.Success(new CreatePostResponse(
+            post.Id,
+            _urls.ToPublicUrl(post.MediaUrl)!,
+            _urls.ToPublicUrl(post.ThumbnailUrl),
+            post.IsVideo,
+            post.MediaWidth,
+            post.MediaHeight,
+            post.PlaceholderColor,
+            post.DurationSeconds));
     }
 }

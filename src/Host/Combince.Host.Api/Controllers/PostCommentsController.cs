@@ -1,150 +1,83 @@
+using Combince.Modules.PostComments.Core.Common;
 using Combince.Modules.PostComments.Core.Features.Comments.Commands.CreateComment;
 using Combince.Modules.PostComments.Core.Features.Comments.Commands.DeleteComment;
 using Combince.Modules.PostComments.Core.Features.Comments.Commands.LikeComment;
 using Combince.Modules.PostComments.Core.Features.Comments.Commands.UpdateComment;
-using Combince.Modules.PostComments.Core.Features.Comments.Queries.GetCommentReplies;
 using Combince.Modules.PostComments.Core.Features.Comments.Queries.GetPostComments;
-using Combince.Modules.PostComments.Core.Common; 
+using Combince.Shared.Core.Contracts;
 using MediatR;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System;
-using System.Collections.Generic;
-using System.Net;
-using System.Threading;
-using System.Threading.Tasks;
+using Microsoft.AspNetCore.RateLimiting;
 
-namespace Combince.Modules.PostComments.Presentation.Controllers;
+namespace Combince.Host.Api.Controllers;
 
-/// <summary>
-/// Kombinlere (Post) ait yorum yapma, yanıtlama, beğenme, güncelleme, silme ve listeleme işlemlerini yönetir.
-/// </summary>
+// UserId alanları geriye dönük uyumluluk için duruyor ama YOK SAYILIR; kimlik JWT'den gelir.
+public record CreateCommentRequest(string Content, Guid? ParentCommentId = null, Guid? UserId = null);
+public record UpdateCommentRequest(string NewContent, Guid? UserId = null);
+public record LikeCommentRequest(Guid? UserId = null);
+
 [ApiController]
-[Route("api/posts/{postId}/comments")]
-public class PostCommentsController : ControllerBase
+[Route("api/posts/{postId:guid}/comments")]
+public class PostCommentsController : ApiControllerBase
 {
     private readonly IMediator _mediator;
+    public PostCommentsController(IMediator mediator) => _mediator = mediator;
 
-    public PostCommentsController(IMediator mediator)
-    {
-        _mediator = mediator;
-    }
-
-    /// <summary>
-    /// Belirtilen kombine yeni bir yorum veya yoruma yanıt ekler.
-    /// </summary>
+    [Authorize]
     [HttpPost]
-    public async Task<IActionResult> CreateComment([FromRoute] Guid postId, [FromBody] CreateCommentRequest request)
+    [EnableRateLimiting(BusinessRules.RateLimits.Comments)]
+    public async Task<IActionResult> CreateComment([FromRoute] Guid postId, [FromBody] CreateCommentRequest request, CancellationToken ct)
     {
-        var command = new CreateCommentCommand(postId, request.UserId, request.Content, request.ParentCommentId);
-        var result = await _mediator.Send(command);
-        return ProcessResult(result);
+        var result = await _mediator.Send(new CreateCommentCommand(postId, RequiredUserId, request.Content, request.ParentCommentId), ct);
+        return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
     }
 
-    /// <summary>
-    /// Mevcut bir yorumu günceller.
-    /// </summary>
+    [Authorize]
     [HttpPut("{commentId:guid}")]
-    public async Task<IActionResult> UpdateComment([FromRoute] Guid postId, [FromRoute] Guid commentId, [FromBody] UpdateCommentRequest request)
+    [EnableRateLimiting(BusinessRules.RateLimits.Writes)]
+    public async Task<IActionResult> UpdateComment([FromRoute] Guid postId, [FromRoute] Guid commentId, [FromBody] UpdateCommentRequest request, CancellationToken ct)
     {
-        var command = new UpdateCommentCommand(commentId, request.UserId, request.NewContent);
-        var result = await _mediator.Send(command);
-        return ProcessResult(result);
+        var result = await _mediator.Send(new UpdateCommentCommand(commentId, RequiredUserId, request.NewContent, postId), ct);
+        return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
     }
 
-    /// <summary>
-    /// Belirtilen kombine (Post) ait yapılmış olan ana yorumları ters kronolojik sırayla ve sayfalama mimarisine uygun olarak getirir.
-    /// </summary>
+    /// <summary>Ana yorumlar (en yeni önce). Yazar bilgisi ve "beğendim mi" dahil.</summary>
     [HttpGet]
-    public async Task<ActionResult<Result<List<CommentDto>>>> GetPostComments(
-        [FromRoute] Guid postId,
-        [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 10,
-        CancellationToken cancellationToken = default)
-    {
-        var query = new GetPostCommentsQuery(postId, pageNumber, pageSize);
-        var result = await _mediator.Send(query, cancellationToken);
+    public async Task<ActionResult<Result<List<CommentDto>>>> GetPostComments([FromRoute] Guid postId,
+        [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default)
+        => await _mediator.Send(new GetPostCommentsQuery(postId, pageNumber, pageSize, CurrentUserId), ct);
 
-        return result;
-    }
-
-    /// <summary>
-    /// Belirtilen yorumun alt yanıtlarını (Replies) getirir.
-    /// </summary>
+    /// <summary>Bir yorumun yanıtları (eskiden yeniye).</summary>
     [HttpGet("{commentId:guid}/replies")]
-    public async Task<ActionResult<Result<List<CommentDto>>>> GetCommentReplies(
-        [FromRoute] Guid postId,
-        [FromRoute] Guid commentId,
-        [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 10,
-        CancellationToken cancellationToken = default)
-    {
-        var query = new GetCommentRepliesQuery(commentId, pageNumber, pageSize);
-        var result = await _mediator.Send(query, cancellationToken);
+    public async Task<ActionResult<Result<List<CommentDto>>>> GetCommentReplies([FromRoute] Guid postId, [FromRoute] Guid commentId,
+        [FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 10, CancellationToken ct = default)
+        => await _mediator.Send(new GetCommentRepliesQuery(commentId, pageNumber, pageSize, CurrentUserId, postId), ct);
 
-        return result;
-    }
-
-    /// <summary>
-    /// Belirtilen yorumu beğenir.
-    /// </summary>
+    [Authorize]
     [HttpPost("{commentId:guid}/likes")]
-    public async Task<IActionResult> LikeComment(
-        [FromRoute] Guid postId,
-        [FromRoute] Guid commentId,
-        [FromBody] LikeCommentRequest request)
+    [EnableRateLimiting(BusinessRules.RateLimits.Writes)]
+    public async Task<IActionResult> LikeComment([FromRoute] Guid postId, [FromRoute] Guid commentId, CancellationToken ct)
     {
-        var command = new LikeCommentCommand(commentId, request.UserId);
-        var result = await _mediator.Send(command);
-        return ProcessResult(result);
+        var result = await _mediator.Send(new LikeCommentCommand(commentId, RequiredUserId, postId), ct);
+        return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
     }
 
-    /// <summary>
-    /// Belirtilen yorumun beğenisini kaldırır.
-    /// </summary>
+    [Authorize]
     [HttpDelete("{commentId:guid}/likes")]
-    public async Task<IActionResult> UnlikeComment(
-        [FromRoute] Guid postId,
-        [FromRoute] Guid commentId,
-        [FromQuery] Guid userId)
+    [EnableRateLimiting(BusinessRules.RateLimits.Writes)]
+    public async Task<IActionResult> UnlikeComment([FromRoute] Guid postId, [FromRoute] Guid commentId, CancellationToken ct)
     {
-        var command = new UnlikeCommentCommand(commentId, userId);
-        var result = await _mediator.Send(command);
-        return ProcessResult(result);
+        var result = await _mediator.Send(new UnlikeCommentCommand(commentId, RequiredUserId, postId), ct);
+        return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
     }
 
-    /// <summary>
-    /// Belirtilen yorumu sistemden pasife çeker (Soft Delete). Varsa alt yanıtları ve beğenileri de pasife çekilir.
-    /// </summary>
+    /// <summary>Yorumu siler: yorum sahibi veya kombin sahibi.</summary>
+    [Authorize]
     [HttpDelete("{commentId:guid}")]
-    public async Task<IActionResult> DeleteComment([FromRoute] Guid postId, [FromRoute] Guid commentId, [FromQuery] Guid userId)
+    public async Task<IActionResult> DeleteComment([FromRoute] Guid postId, [FromRoute] Guid commentId, CancellationToken ct)
     {
-        var command = new DeleteCommentCommand(commentId, userId);
-        var result = await _mediator.Send(command);
-        return ProcessResult(result);
-    }
-
-    /// <summary>
-    /// Servis sonuçlarını uygun HTTP durum kodlarına haritalayan merkezi metot.
-    /// </summary>
-    private IActionResult ProcessResult<T>(Result<T> result)
-    {
-        if (result.IsSuccess)
-        {
-            return Ok(result.Value);
-        }
-
-        return result.StatusCode switch
-        {
-            HttpStatusCode.NotFound => NotFound(result),
-            HttpStatusCode.BadRequest => BadRequest(result),
-            HttpStatusCode.Unauthorized => Unauthorized(result),
-            HttpStatusCode.Forbidden => Forbid(),
-            _ => StatusCode((int)HttpStatusCode.InternalServerError, result)
-        };
+        var result = await _mediator.Send(new DeleteCommentCommand(commentId, RequiredUserId, postId), ct);
+        return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
     }
 }
-
-public record CreateCommentRequest(Guid UserId, string Content, Guid? ParentCommentId = null);
-public record UpdateCommentRequest(Guid UserId, string NewContent);
-public record LikeCommentRequest(Guid UserId);

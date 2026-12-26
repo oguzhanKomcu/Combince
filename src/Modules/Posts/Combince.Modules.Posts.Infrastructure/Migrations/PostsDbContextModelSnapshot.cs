@@ -29,8 +29,14 @@ namespace Combince.Modules.Posts.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("Audience")
+                        .HasColumnType("int");
+
                     b.Property<double>("AverageRating")
                         .HasColumnType("float");
+
+                    b.Property<int>("CommentCount")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -40,7 +46,11 @@ namespace Combince.Modules.Posts.Infrastructure.Migrations
 
                     b.Property<string>("Description")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(2200)
+                        .HasColumnType("nvarchar(2200)");
+
+                    b.Property<double?>("DurationSeconds")
+                        .HasColumnType("float");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -48,23 +58,184 @@ namespace Combince.Modules.Posts.Infrastructure.Migrations
                     b.Property<bool>("IsVideo")
                         .HasColumnType("bit");
 
+                    b.Property<int>("MediaHeight")
+                        .HasColumnType("int");
+
                     b.Property<string>("MediaUrl")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<int>("MediaWidth")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PlaceholderColor")
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)");
+
+                    b.Property<DateTime?>("RatingSummaryAt")
+                        .HasColumnType("datetime2");
+
+                    b.PrimitiveCollection<string>("Tags")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("Tags")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<string>("ThumbnailUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
 
                     b.Property<int>("TotalVotes")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("IsActive", "CreatedAt")
+                        .HasDatabaseName("IX_Posts_Feed");
+
+                    b.HasIndex("IsActive", "Audience", "CreatedAt")
+                        .HasDatabaseName("IX_Posts_Feed_Audience");
+
+                    b.HasIndex("UserId", "IsActive", "CreatedAt")
+                        .HasDatabaseName("IX_Posts_Author");
+
                     b.ToTable("Posts", "posts");
+                });
+
+            modelBuilder.Entity("Combince.Modules.Posts.Core.Entities.PostTag", b =>
+                {
+                    b.Property<string>("Tag")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Audience")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Tag", "PostId");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_PostTags_Recent");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CreatedAt"), new[] { "Tag", "Audience" });
+
+                    b.HasIndex("PostId")
+                        .HasDatabaseName("IX_PostTags_Post");
+
+                    b.ToTable("PostTags", "posts");
+                });
+
+            modelBuilder.Entity("Combince.Modules.Posts.Core.Entities.WeeklyThemeResult", b =>
+                {
+                    b.Property<DateTime>("WeekStart")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EntryCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Tag")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<double>("WinnerAverage")
+                        .HasColumnType("float");
+
+                    b.Property<Guid?>("WinnerPostId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("WinnerThumbnailUrl")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<Guid?>("WinnerUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("WinnerVotes")
+                        .HasColumnType("int");
+
+                    b.HasKey("WeekStart");
+
+                    b.HasIndex("WinnerUserId", "WeekStart")
+                        .HasDatabaseName("IX_ThemeResults_Winner");
+
+                    b.ToTable("ThemeResults", "posts");
+                });
+
+            modelBuilder.Entity("Combince.Shared.Core.Messaging.InboxMessage", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Consumer")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("ProcessedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("MessageId", "Consumer");
+
+                    b.ToTable("InboxMessages", "posts");
+                });
+
+            modelBuilder.Entity("Combince.Shared.Core.Messaging.OutboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("IX_OutboxMessages_Pending")
+                        .HasFilter("[ProcessedAt] IS NULL");
+
+                    b.ToTable("OutboxMessages", "posts");
+                });
+
+            modelBuilder.Entity("Combince.Modules.Posts.Core.Entities.PostTag", b =>
+                {
+                    b.HasOne("Combince.Modules.Posts.Core.Entities.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

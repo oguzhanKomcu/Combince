@@ -1,4 +1,5 @@
-﻿using Combince.Modules.Social.Core.Abstractions;
+using Combince.Shared.Core.Messaging;
+using Combince.Modules.Social.Core.Abstractions;
 using Combince.Modules.Social.Core.Common;
 using Combince.Shared.Core.Abstractions;
 using Combince.Shared.Core.Events.Modules;
@@ -37,16 +38,13 @@ public class UnfollowUserCommandValidator : AbstractValidator<UnfollowUserComman
 public class UnfollowUserCommandHandler : IRequestHandler<UnfollowUserCommand, Result<UnfollowUserResponse>>
 {
     private readonly ISocialDbContext _context;
-    private readonly IEventBus _eventBus;
     private readonly ILocalizedMessageProvider _messageProvider;
 
     public UnfollowUserCommandHandler(
         ISocialDbContext context,
-        IEventBus eventBus,
         ILocalizedMessageProvider messageProvider)
     {
         _context = context;
-        _eventBus = eventBus;
         _messageProvider = messageProvider;
     }
 
@@ -57,18 +55,25 @@ public class UnfollowUserCommandHandler : IRequestHandler<UnfollowUserCommand, R
 
         if (follow == null)
         {
-            var notFollowingMsg = _messageProvider.GetUserMessage("Social:NotFollowingThisUser");
-            return Result<UnfollowUserResponse>.Failure(notFollowingMsg, HttpStatusCode.BadRequest);
+            // Kural: takipten çıkma idempotenttir (zaten takip etmiyorsa da başarı)
+            return Result<UnfollowUserResponse>.Success(new UnfollowUserResponse(true));
         }
 
         _context.Follows.Remove(follow);
-        await _context.SaveChangesAsync(cancellationToken);
-
-        await _eventBus.PublishAsync(new UserUnfollowedIntegrationEvent(
+        _context.AddIntegrationEvent(new UserUnfollowedIntegrationEvent(
             request.FollowerId,
             request.FollowingId,
-            DateTime.UtcNow
-        ), cancellationToken);
+            DateTime.UtcNow));
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Eşzamanlı iki "takipten çık": kayıt zaten silinmiş, olay da diğer istekle bir kez yazıldı
+            return Result<UnfollowUserResponse>.Success(new UnfollowUserResponse(true));
+        }
 
         var response = new UnfollowUserResponse(true);
         return Result<UnfollowUserResponse>.Success(response);

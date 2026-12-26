@@ -1,3 +1,4 @@
+using Combince.Shared.Core.Messaging;
 using System;
 using System.Net;
 using System.Threading;
@@ -28,16 +29,13 @@ public class DeletePostCommandValidator : AbstractValidator<DeletePostCommand>
 public class DeletePostCommandHandler : IRequestHandler<DeletePostCommand, Result<DeletePostResponse>>
 {
     private readonly IPostsDbContext _context;
-    private readonly IEventBus _eventBus;
     private readonly ILocalizedMessageProvider _messageProvider;
 
     public DeletePostCommandHandler(
         IPostsDbContext context,
-        IEventBus _eventBus,
         ILocalizedMessageProvider messageProvider)
     {
         _context = context;
-        this._eventBus = _eventBus;
         _messageProvider = messageProvider;
     }
 
@@ -59,9 +57,9 @@ public class DeletePostCommandHandler : IRequestHandler<DeletePostCommand, Resul
         }
 
         post.SoftDelete();
+        // Yorum/puan/kayıt temizliği diğer modüllerde bu olayla yapılır; olay silme ile aynı transaction'da yazılır
+        _context.AddIntegrationEvent(new PostDeletedIntegrationEvent(post.Id, post.DeletedAt ?? DateTime.UtcNow));
         await _context.SaveChangesAsync(cancellationToken);
-
-        await _eventBus.PublishAsync(new PostDeletedIntegrationEvent(post.Id, post.DeletedAt ?? DateTime.UtcNow), cancellationToken);
 
         return Result<DeletePostResponse>.Success(new DeletePostResponse("Post başarıyla silindi.", true));
     }

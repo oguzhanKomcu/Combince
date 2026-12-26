@@ -1,4 +1,5 @@
-﻿using Combince.Modules.Users.Core.Abstractions;
+using Combince.Shared.Core.Messaging;
+using Combince.Modules.Users.Core.Abstractions;
 using Combince.Modules.Users.Core.Common;
 using Combince.Modules.Users.Core.Entities;
 using Combince.Shared.Core.Events.Modules.User;
@@ -43,20 +44,17 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, R
     private readonly IUsersDbContext _context;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ILocalizedMessageProvider _messageProvider;
-    private readonly IPublishEndpoint _publishEndpoint;
     private readonly IUserValidationService _validationService;
 
     public RegisterUserCommandHandler(
         IUsersDbContext context,
         IPasswordHasher passwordHasher,
         ILocalizedMessageProvider messageProvider,
-        IPublishEndpoint publishEndpoint,
         IUserValidationService validationService) 
     {
         _context = context;
         _passwordHasher = passwordHasher;
         _messageProvider = messageProvider;
-        _publishEndpoint = publishEndpoint;
         _validationService = validationService;
     }
 
@@ -96,12 +94,11 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, R
             : user.ProfilePictureUrl;
 
         _context.Users.Add(user);
-        await _context.SaveChangesAsync(cancellationToken);
-
-        await _publishEndpoint.Publish(new UserRegisteredIntegrationEvent(
+        _context.AddIntegrationEvent(new UserRegisteredIntegrationEvent(
             user.Id,
             user.Username,
             finalProfilePicture));
+        await _context.SaveChangesAsync(cancellationToken);
 
         return Result<Guid>.Success(user.Id);
     }

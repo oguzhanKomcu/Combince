@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 ﻿using System;
 using System.Collections.Generic;
 using System.Net;
@@ -12,6 +13,7 @@ using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
+using Combince.Host.Api.Controllers;
 namespace Combince.Modules.Social.Infrastructure.Controllers;
 
 /// <summary>
@@ -19,7 +21,7 @@ namespace Combince.Modules.Social.Infrastructure.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/social/follows")]
-public class FollowsController : ControllerBase
+public class FollowsController : ApiControllerBase
 {
     private readonly IMediator _mediator;
 
@@ -34,12 +36,15 @@ public class FollowsController : ControllerBase
     /// <param name="command">Takip eden ve takip edilen kullanıcı kimlik bilgilerini içeren komut gövdesi.</param>
     /// <param name="cancellationToken">İşlem iptal belirteci.</param>
     /// <returns>İşlem başarılı ise oluşturulan takip ilişkisine ait benzersiz kimlik bilgisini döner.</returns>
+    [Authorize]
     [HttpPost]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(Combince.Shared.Core.Contracts.BusinessRules.RateLimits.Writes)]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> FollowUser([FromBody] FollowUserCommand command, CancellationToken cancellationToken)
+    public async Task<IActionResult> FollowUser([FromBody] FollowRequest request, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(command, cancellationToken);
+        // FollowerId her zaman JWT'den gelir
+        var result = await _mediator.Send(new FollowUserCommand(RequiredUserId, request.FollowingId), cancellationToken);
         return ProcessResult(result);
     }
 
@@ -49,12 +54,22 @@ public class FollowsController : ControllerBase
     /// <param name="command">Takipten çıkacak ve çıkarılacak kullanıcı kimlik bilgilerini içeren komut gövdesi.</param>
     /// <param name="cancellationToken">İşlem iptal belirteci.</param>
     /// <returns>İşlem başarılı ise operasyonun başarı durumunu döner.</returns>
+    [Authorize]
     [HttpDelete]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> UnfollowUser([FromBody] UnfollowUserCommand command, CancellationToken cancellationToken)
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(Combince.Shared.Core.Contracts.BusinessRules.RateLimits.Writes)]
+    public async Task<IActionResult> UnfollowUser([FromBody] FollowRequest request, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(command, cancellationToken);
+        var result = await _mediator.Send(new UnfollowUserCommand(RequiredUserId, request.FollowingId), cancellationToken);
+        return ProcessResult(result);
+    }
+
+    /// <summary>Takipten çıkar (gövdesiz DELETE desteklemeyen istemciler için).</summary>
+    [Authorize]
+    [HttpDelete("{followingId:guid}")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(Combince.Shared.Core.Contracts.BusinessRules.RateLimits.Writes)]
+    public async Task<IActionResult> UnfollowUserByRoute([FromRoute] Guid followingId, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new UnfollowUserCommand(RequiredUserId, followingId), cancellationToken);
         return ProcessResult(result);
     }
 
@@ -117,3 +132,6 @@ public class FollowsController : ControllerBase
         };
     }
 }
+
+/// <summary>FollowerId alanı gönderilse de yok sayılır.</summary>
+public record FollowRequest(Guid FollowingId, Guid? FollowerId = null);
