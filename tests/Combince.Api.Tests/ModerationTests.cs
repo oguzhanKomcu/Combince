@@ -110,6 +110,12 @@ public class ModerationTests
         // Aynı kişi 3 kez şikayet etse de tek şikayet sayılır: gönderi gizlenmez
         for (var i = 0; i < 3; i++) Assert.Equal(HttpStatusCode.OK, (await Report(other, postId)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await owner.Client.GetAsync($"/api/Posts/{postId}")).StatusCode);
+
+        // Şikayet eden kişinin akışından düşer, sahibi ve diğerleri görmeye devam eder
+        var reporterFeed = (await (await other.Client.GetAsync($"/api/Posts?userId={owner.Id}")).Json()).GetProperty("value");
+        Assert.Empty(reporterFeed.GetProperty("items").EnumerateArray());
+        var ownerFeed = (await (await owner.Client.GetAsync($"/api/Posts?userId={owner.Id}")).Json()).GetProperty("value");
+        Assert.Single(ownerFeed.GetProperty("items").EnumerateArray());
     }
 
     [Fact]

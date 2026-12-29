@@ -32,6 +32,10 @@ public class GetPostsQueryHandler :
         if (request.AuthorId.HasValue)
             query = query.Where(p => p.UserId == request.AuthorId.Value);
 
+        // Kullanıcının şikayet ettiği gönderiler ona bir daha gösterilmez (moderatör kararını beklemeden)
+        if (request.ViewerId is { } viewer)
+            query = query.Where(p => !_context.PostReports.Any(r => r.PostId == p.Id && r.ReporterId == viewer));
+
         var tag = TagNormalizer.NormalizeOne(request.Tag);
         if (tag != null)
             query = query.Where(p => _context.PostTags.Any(t => t.Tag == tag && t.PostId == p.Id));
