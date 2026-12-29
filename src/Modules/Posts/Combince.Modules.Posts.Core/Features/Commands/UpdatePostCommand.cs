@@ -2,6 +2,7 @@ using Combince.Modules.Posts.Core.Abstractions;
 using Combince.Modules.Posts.Core.Common;
 using Combince.Modules.Posts.Core.Entities;
 using Combince.Shared.Core.Contracts;
+using Combince.Shared.Core.Moderation;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -21,10 +22,12 @@ public class UpdatePostCommandValidator : AbstractValidator<UpdatePostCommand>
         RuleFor(x => x.PostId).NotEmpty();
         RuleFor(x => x.Description)
             .MaximumLength(BusinessRules.Posts.DescriptionMaxLength)
-            .WithMessage($"Açıklama en fazla {BusinessRules.Posts.DescriptionMaxLength} karakter olabilir.");
+            .WithMessage($"Açıklama en fazla {BusinessRules.Posts.DescriptionMaxLength} karakter olabilir.")
+            .Must(ContentFilter.IsClean).WithMessage(ContentFilter.BlockedMessage).WithErrorCode(ContentFilter.ErrorCode);
         RuleFor(x => x.Tags)
             .Must(t => t == null || TagNormalizer.CountRaw(t) <= BusinessRules.Posts.MaxTags)
-            .WithMessage($"En fazla {BusinessRules.Posts.MaxTags} etiket ekleyebilirsin.");
+            .WithMessage($"En fazla {BusinessRules.Posts.MaxTags} etiket ekleyebilirsin.")
+            .Must(ContentFilter.AreClean).WithMessage(ContentFilter.BlockedMessage).WithErrorCode(ContentFilter.ErrorCode);
         RuleFor(x => x.Audience).Must(a => a == null || Enum.IsDefined(a.Value)).WithMessage("Geçersiz kategori.");
         RuleFor(x => x).Must(x => x.Description != null || x.Tags != null || x.Audience != null)
             .WithMessage("Güncellenecek bir alan göndermelisin.");

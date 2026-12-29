@@ -5,6 +5,7 @@ using Combince.Modules.PostComments.Core.Abstractions;
 using Combince.Modules.PostComments.Core.Common;
 using Combince.Modules.PostComments.Core.Entities;
 using Combince.Shared.Core.Contracts;
+using Combince.Shared.Core.Moderation;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -51,6 +52,7 @@ public class CreateCommentCommandValidator : AbstractValidator<CreateCommentComm
             .NotEmpty().WithMessage("Yorum boş olamaz.")
             .MaximumLength(BusinessRules.Comments.ContentMaxLength)
             .WithMessage($"Yorum en fazla {BusinessRules.Comments.ContentMaxLength} karakter olabilir.")
+            .Must(ContentFilter.IsClean).WithMessage(ContentFilter.BlockedMessage).WithErrorCode(ContentFilter.ErrorCode)
             .OverridePropertyName("Content");
     }
 }

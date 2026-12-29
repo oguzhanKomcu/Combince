@@ -11,5 +11,7 @@ public interface IPostsDbContext : IHasOutbox
     DbSet<PostTag> PostTags { get; }
     /// <summary>Biten haftalık temaların sonuçları (kazanan = rozet).</summary>
     DbSet<WeeklyThemeResult> ThemeResults { get; }
+    /// <summary>Kullanıcı şikayetleri (moderasyon).</summary>
+    DbSet<PostReport> PostReports { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

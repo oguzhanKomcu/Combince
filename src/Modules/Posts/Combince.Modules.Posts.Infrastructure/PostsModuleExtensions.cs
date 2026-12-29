@@ -32,6 +32,8 @@ public static class PostsModuleExtensions
         services.AddScoped<IProfileImageStore, ProfileImageStore>();
         services.AddScoped<PostDtoEnricher>();
         services.AddScoped<IPostLookup, PostLookup>();
+        // Görsel denetim: sağlayıcı seçilince burada değiştirilir
+        services.AddSingleton<IMediaModerator, Combince.Modules.Posts.Infrastructure.Moderation.AllowAllMediaModerator>();
         services.AddScoped<WeeklyThemeFinalizer>();
         services.AddScoped<ThemeResultMapper>();
         // Biten haftanın kazananını (rozet) kimse uygulamayı açmasa da zamanında seçer

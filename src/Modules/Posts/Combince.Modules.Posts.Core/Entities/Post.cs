@@ -42,6 +42,12 @@ public class Post
     public DateTime? UpdatedAt { get; private set; }
     public bool IsActive { get; private set; }
     public DateTime? DeletedAt { get; private set; }
+    /// <summary>
+    /// Şikayet eşiği aşılınca moderatör bakana kadar gizlenir: akışta, aramada, sıralamada görünmez,
+    /// puan ve yorum alamaz (global filtre). Silinmiş sayılmaz; moderatör geri açabilir.
+    /// </summary>
+    public bool IsHidden { get; private set; }
+    public DateTime? HiddenAt { get; private set; }
 
     private Post() { } // EF Core için
 
@@ -85,6 +91,19 @@ public class Post
     }
 
     public void UpdateDescription(string newDescription) => UpdateDetails(newDescription, null, null);
+
+    public void Hide()
+    {
+        if (IsHidden) return;
+        IsHidden = true;
+        HiddenAt = DateTime.UtcNow;
+    }
+
+    public void Unhide()
+    {
+        IsHidden = false;
+        HiddenAt = null;
+    }
 
     public void SoftDelete()
     {

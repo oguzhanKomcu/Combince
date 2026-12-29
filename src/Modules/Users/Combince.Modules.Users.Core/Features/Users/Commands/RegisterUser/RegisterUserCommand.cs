@@ -1,4 +1,5 @@
 using Combince.Shared.Core.Messaging;
+using Combince.Shared.Core.Moderation;
 using Combince.Modules.Users.Core.Abstractions;
 using Combince.Modules.Users.Core.Common;
 using Combince.Modules.Users.Core.Entities;
@@ -31,7 +32,11 @@ public class RegisterUserCommandValidator : AbstractValidator<RegisterUserComman
         RuleFor(x => x.Username)
             .NotEmpty().WithMessage(messageProvider.GetMessage("ValidationMessages", "Users:UsernameNotEmpty"))
             .MinimumLength(3).WithMessage(messageProvider.GetMessage("ValidationMessages", "Users:UsernameMinLength"))
-            .Matches(@"^[a-zA-Z0-9_]+$").WithMessage(messageProvider.GetMessage("ValidationMessages", "Users:UsernameInvalidChars"));
+            .Matches(@"^[a-zA-Z0-9_]+$").WithMessage(messageProvider.GetMessage("ValidationMessages", "Users:UsernameInvalidChars"))
+            .Must(ContentFilter.IsClean).WithMessage(ContentFilter.BlockedMessage).WithErrorCode(ContentFilter.ErrorCode);
+
+        RuleFor(x => x.FullName)
+            .Must(ContentFilter.IsClean).WithMessage(ContentFilter.BlockedMessage).WithErrorCode(ContentFilter.ErrorCode);
 
         RuleFor(x => x.Password)
             .NotEmpty().WithMessage(messageProvider.GetMessage("ValidationMessages", "Users:PasswordNotEmpty"))

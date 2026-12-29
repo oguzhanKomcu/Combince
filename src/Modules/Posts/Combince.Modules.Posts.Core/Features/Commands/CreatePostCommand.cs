@@ -2,6 +2,7 @@ using Combince.Modules.Posts.Core.Abstractions;
 using Combince.Modules.Posts.Core.Common;
 using Combince.Modules.Posts.Core.Entities;
 using Combince.Shared.Core.Contracts;
+using Combince.Shared.Core.Moderation;
 using FluentValidation;
 using MediatR;
 using System.Net;
@@ -35,10 +36,12 @@ public class CreatePostCommandValidator : AbstractValidator<CreatePostCommand>
         RuleFor(x => x.File).NotNull().WithMessage("Bir resim veya video seçmelisin.");
         RuleFor(x => x.Description)
             .MaximumLength(BusinessRules.Posts.DescriptionMaxLength)
-            .WithMessage($"Açıklama en fazla {BusinessRules.Posts.DescriptionMaxLength} karakter olabilir.");
+            .WithMessage($"Açıklama en fazla {BusinessRules.Posts.DescriptionMaxLength} karakter olabilir.")
+            .Must(ContentFilter.IsClean).WithMessage(ContentFilter.BlockedMessage).WithErrorCode(ContentFilter.ErrorCode);
         RuleFor(x => x.Tags)
             .Must(t => TagNormalizer.CountRaw(t) <= BusinessRules.Posts.MaxTags)
-            .WithMessage($"En fazla {BusinessRules.Posts.MaxTags} etiket ekleyebilirsin.");
+            .WithMessage($"En fazla {BusinessRules.Posts.MaxTags} etiket ekleyebilirsin.")
+            .Must(ContentFilter.AreClean).WithMessage(ContentFilter.BlockedMessage).WithErrorCode(ContentFilter.ErrorCode);
         RuleFor(x => x.Audience).IsInEnum().WithMessage("Geçersiz kategori.");
     }
 }
@@ -48,12 +51,14 @@ public class CreatePostCommandHandler : IRequestHandler<CreatePostCommand, Resul
     private readonly IPostsDbContext _context;
     private readonly IMediaService _mediaService;
     private readonly IMediaUrlBuilder _urls;
+    private readonly IMediaModerator _moderator;
 
-    public CreatePostCommandHandler(IPostsDbContext context, IMediaService mediaService, IMediaUrlBuilder urls)
+    public CreatePostCommandHandler(IPostsDbContext context, IMediaService mediaService, IMediaUrlBuilder urls, IMediaModerator moderator)
     {
         _context = context;
         _mediaService = mediaService;
         _urls = urls;
+        _moderator = moderator;
     }
 
     public async Task<Result<CreatePostResponse>> Handle(CreatePostCommand request, CancellationToken cancellationToken)
@@ -66,6 +71,14 @@ public class CreatePostCommandHandler : IRequestHandler<CreatePostCommand, Resul
         catch (MediaValidationException ex)
         {
             return Result<CreatePostResponse>.Failure(ex.Message, (HttpStatusCode)ex.StatusCode);
+        }
+
+        // Uygunsuz görsel hiç yayınlanmasın: denetim gönderi kaydedilmeden önce, dosyalar işlendikten sonra
+        var verdict = await _moderator.CheckAsync(media, cancellationToken);
+        if (!verdict.Allowed)
+        {
+            await _mediaService.DeleteAsync(media, CancellationToken.None);
+            return Result<CreatePostResponse>.Failure(MediaModerationResult.BlockedMessage, HttpStatusCode.UnprocessableEntity);
         }
 
         var post = new Post(
