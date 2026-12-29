@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Combince.Modules.Posts.Core.Abstractions;
 using Combince.Modules.Posts.Core.Entities;
+using Combince.Modules.Posts.Infrastructure.Moderation;
 using Combince.Shared.Core.Moderation;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -46,6 +47,31 @@ public class ContentFilterTests
     public void Lets_normal_text_through(string text)
     {
         Assert.True(ContentFilter.IsClean(text), $"Yanlış alarm: {text} -> {ContentFilter.FindBlockedTerm(text)}");
+    }
+}
+
+public class NsfwClassifierTests
+{
+    private static readonly string ModelPath = Path.Combine(AppContext.BaseDirectory, new MediaModerationOptions().ModelPath);
+
+    [Fact]
+    public void Model_ships_with_the_app_and_scores_normal_photo_as_safe()
+    {
+        // Model dosyası derleme çıktısına kopyalanmalı; yoksa sunucuda denetim sessizce kapalı kalır
+        Assert.True(File.Exists(ModelPath), $"Model bulunamadı: {ModelPath}. Önce: powershell -File models/download-models.ps1");
+
+        using var classifier = new NsfwClassifier(ModelPath);
+        var score = classifier.NsfwProbability(TestMedia.Image(1080, 1350));
+
+        Assert.NotNull(score);
+        Assert.InRange(score!.Value, 0f, new MediaModerationOptions().ReviewThreshold);
+    }
+
+    [Fact]
+    public void Undecodable_file_is_skipped()
+    {
+        using var classifier = new NsfwClassifier(ModelPath);
+        Assert.Null(classifier.NsfwProbability(new byte[] { 1, 2, 3, 4 }));
     }
 }
 
@@ -174,6 +200,36 @@ public class ModerationTests
     {
         public Task<MediaModerationResult> CheckAsync(PostMedia media, CancellationToken cancellationToken = default) =>
             Task.FromResult(MediaModerationResult.Block("test"));
+    }
+
+    private sealed class UnsureAboutEverything : IMediaModerator
+    {
+        public Task<MediaModerationResult> CheckAsync(PostMedia media, CancellationToken cancellationToken = default) =>
+            Task.FromResult(MediaModerationResult.Review("porn=0.60"));
+    }
+
+    [Fact]
+    public async Task Upload_the_model_is_unsure_about_is_published_and_queued_for_review()
+    {
+        var user = await _f.CreateUserAsync();
+        var moderator = await _f.CreateUserAsync();
+        using var unsure = _f.WithWebHostBuilder(b =>
+            b.ConfigureTestServices(s => s.AddSingleton<IMediaModerator, UnsureAboutEverything>()));
+        var client = unsure.CreateClient();
+        client.DefaultRequestHeaders.Authorization = user.Client.DefaultRequestHeaders.Authorization;
+
+        var res = await client.PostAsync("/api/Posts", Helpers.PostForm(TestMedia.Image(1080, 1350), "a.jpg", "image/jpeg"));
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var postId = (await res.Json()).GetProperty("postId").GetGuid();
+
+        // Yayında kalır (tek otomatik şikayet gizlemeye yetmez) ama moderatör kuyruğunda görünür
+        Assert.Equal(HttpStatusCode.OK, (await user.Client.GetAsync($"/api/Posts/{postId}")).StatusCode);
+        MakeModerator(moderator);
+        var queue = await (await moderator.Client.GetAsync("/api/moderation/reports")).Json();
+        var entry = queue.EnumerateArray().Single(e => e.GetProperty("postId").GetGuid() == postId);
+        Assert.Equal(1, entry.GetProperty("reportCount").GetInt32());
+        Assert.False(entry.GetProperty("isHidden").GetBoolean());
+        Assert.Contains("Otomatik denetim", entry.GetProperty("notes")[0].GetString());
     }
 
     [Fact]

@@ -91,6 +91,12 @@ public class CreatePostCommandHandler : IRequestHandler<CreatePostCommand, Resul
         try
         {
             _context.Posts.Add(post);
+            if (verdict.NeedsReview)
+            {
+                // Model emin değil: yayınla ama moderatör kuyruğuna düşür
+                _context.PostReports.Add(new PostReport(post.Id, MediaModerationResult.SystemReporterId, ReportReason.Nudity,
+                    $"Otomatik denetim: {verdict.Label}"));
+            }
             await _context.SaveChangesAsync(cancellationToken);
         }
         catch

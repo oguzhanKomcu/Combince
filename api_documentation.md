@@ -242,7 +242,10 @@ otomatik olarak pasife çekilir.
 
 **Text filter.** Post descriptions, tags, comments, usernames, full names and bios are checked for profanity, slurs and sexual terms in Turkish and English. The check also catches evasions: digits (`s1kt1r`), repeated letters, letters split by dots or spaces, and invisible characters. A blocked text returns **400** with `"Code": "CONTENT_BLOCKED"`. The server message is in Turkish, so the app should show its own translation.
 
-**Media check.** Uploads pass through `IMediaModerator` before the post is saved. A rejected upload returns **422** with `"code": "MEDIA_BLOCKED"`, and its files are deleted. The default provider allows everything until a real one is chosen.
+**Media check.** Uploads pass through `IMediaModerator` before the post is saved. The provider is a local nudity model (Falconsai/nsfw_image_detection, int8 ONNX, settings under `MediaModeration`). It scores the image; for a video it scores the poster plus 3 frames from 20–80% of the clip, and the highest score counts.
+- Score ≥ `BlockThreshold` (0.9): **422** with `"code": "MEDIA_BLOCKED"`; the files are deleted.
+- Score ≥ `ReviewThreshold` (0.6): the post is published, and an automatic report (reporter `00000000-0000-0000-0000-000000000000`, reason Nudity, note `Otomatik denetim: nsfw=…`) puts it in the moderation queue.
+- If the model file is missing or fails, uploads are allowed and the error is logged.
 
 ### **POST** `/api/posts/{postId}/report`
 - **Auth:** required. The reporter is taken from the JWT.

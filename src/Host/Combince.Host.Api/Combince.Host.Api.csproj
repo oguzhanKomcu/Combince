@@ -40,6 +40,8 @@
 		<None Update="Configs\errors.json">
 			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
 		</None>
+		<!-- Görsel denetimi için çıplaklık modeli (backend/models/nsfw) çıktıya ml/ altında kopyalanır -->
+		<None Include="..\..\..\models\nsfw\*.onnx" Link="ml\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 	</ItemGroup>
 
 </Project>

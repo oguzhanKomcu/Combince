@@ -364,3 +364,7 @@ FodyWeavers.xsd
 # test çıktıları
 TestResults/
 **/wwwroot/media/
+
+# ML modelleri büyük: models/download-models.ps1 ile indirilir
+models/**/*.onnx
+models/**/*.part

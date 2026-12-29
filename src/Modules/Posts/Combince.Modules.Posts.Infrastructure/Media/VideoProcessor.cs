@@ -77,10 +77,13 @@ public class VideoProcessor
     }
 
     /// <summary>Videonun kısa bir anından JPEG kapak görseli çıkarır.</summary>
-    public async Task<byte[]?> ExtractPosterAsync(string input, double durationSeconds, CancellationToken ct)
+    public Task<byte[]?> ExtractPosterAsync(string input, double durationSeconds, CancellationToken ct) =>
+        ExtractFrameAsync(input, durationSeconds > 1.5 ? 0.5 : 0.0, ct);
+
+    /// <summary>Videonun verilen saniyesindeki kareyi JPEG olarak çıkarır; ffmpeg yoksa ya da başarısızsa null.</summary>
+    public async Task<byte[]?> ExtractFrameAsync(string input, double at, CancellationToken ct)
     {
         if (!IsAvailable) return null;
-        var at = durationSeconds > 1.5 ? 0.5 : 0.0;
         var output = Path.Combine(Path.GetTempPath(), $"poster_{Guid.NewGuid():N}.jpg");
         try
         {
@@ -88,7 +91,7 @@ public class VideoProcessor
                 new[] { "-y", "-v", "error", "-ss", at.ToString(CultureInfo.InvariantCulture), "-i", input, "-frames:v", "1", "-q:v", "3", output }, ct);
             if (exit != 0 || !File.Exists(output))
             {
-                _logger.LogWarning("Kapak görseli çıkarılamadı: {Error}", err);
+                _logger.LogWarning("Video karesi çıkarılamadı: {Error}", err);
                 return null;
             }
             return await File.ReadAllBytesAsync(output, ct);
