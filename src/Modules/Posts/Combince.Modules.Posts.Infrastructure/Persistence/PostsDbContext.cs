@@ -13,6 +13,7 @@ public class PostsDbContext : DbContext, IPostsDbContext
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<PostTag> PostTags => Set<PostTag>();
     public DbSet<WeeklyThemeResult> ThemeResults => Set<WeeklyThemeResult>();
+    public DbSet<PostReport> PostReports => Set<PostReport>();
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
@@ -50,7 +51,19 @@ public class PostsDbContext : DbContext, IPostsDbContext
             entity.HasIndex(e => new { e.IsActive, e.Audience, e.CreatedAt }).HasDatabaseName("IX_Posts_Feed_Audience");
             entity.HasIndex(e => new { e.UserId, e.IsActive, e.CreatedAt }).HasDatabaseName("IX_Posts_Author");
 
-            entity.HasQueryFilter(e => e.IsActive);
+            // Silinen ve şikayetle gizlenen gönderiler hiçbir sorguda görünmez; moderasyon IgnoreQueryFilters ile bakar
+            entity.HasQueryFilter(e => e.IsActive && !e.IsHidden);
+        });
+
+        modelBuilder.Entity<PostReport>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Note).HasMaxLength(500);
+            // Aynı kişi aynı gönderiyi bir kez şikayet eder (eşzamanlı çift istek de veritabanında elenir)
+            entity.HasIndex(e => new { e.PostId, e.ReporterId }).IsUnique().HasDatabaseName("UX_PostReports_PostReporter");
+            // İnceleme listesi: bekleyen şikayetler
+            entity.HasIndex(e => new { e.ResolvedAt, e.PostId }).HasDatabaseName("IX_PostReports_Pending");
+            entity.HasOne<Post>().WithMany().HasForeignKey(e => e.PostId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PostTag>(entity =>

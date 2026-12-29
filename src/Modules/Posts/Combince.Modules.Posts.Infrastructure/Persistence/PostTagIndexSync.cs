@@ -9,7 +9,7 @@ namespace Combince.Modules.Posts.Infrastructure.Persistence;
 /// - Yeni gönderi: her etiket için satır.
 /// - Etiket değişti: eklenen etiketler için satır eklenir, çıkarılanların satırı silinir.
 /// - Kitle değişti: satırların Audience kopyası güncellenir.
-/// - Silindi (IsActive=false): tüm satırlar silinir; bu yüzden sayılar sadece aktif gönderileri gösterir.
+/// - Silindi (IsActive=false) ya da şikayetle gizlendi: tüm satırlar silinir (geri açılınca yeniden eklenir); bu yüzden sayılar sadece aktif gönderileri gösterir.
 /// Hepsi gönderi değişikliğiyle aynı SaveChanges'te, yani aynı transaction'da yazılır.
 /// </summary>
 internal static class PostTagIndexSync
@@ -31,7 +31,7 @@ internal static class PostTagIndexSync
         {
             var post = entry.Entity;
             var current = byPost.GetValueOrDefault(post.Id) ?? new List<PostTag>();
-            var wanted = post.IsActive ? post.Tags.Distinct().ToHashSet() : new HashSet<string>();
+            var wanted = post.IsActive && !post.IsHidden ? post.Tags.Distinct().ToHashSet() : new HashSet<string>();
 
             foreach (var row in current)
             {

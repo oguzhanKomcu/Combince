@@ -235,3 +235,32 @@ Gönderiyi soft delete ile pasife çeker. Arka planda MassTransit event bus üze
 otomatik olarak pasife çekilir.
 - **Headers:** `Authorization: Bearer <JWT>`
 
+
+---
+
+## 🛡️ 9. Moderation (`Posts`)
+
+**Text filter.** Post descriptions, tags, comments, usernames, full names and bios are checked for profanity, slurs and sexual terms in Turkish and English. The check also catches evasions: digits (`s1kt1r`), repeated letters, letters split by dots or spaces, and invisible characters. A blocked text returns **400** with `"Code": "CONTENT_BLOCKED"`. The server message is in Turkish, so the app should show its own translation.
+
+**Media check.** Uploads pass through `IMediaModerator` before the post is saved. The provider is a local nudity model (Falconsai/nsfw_image_detection, int8 ONNX, settings under `MediaModeration`). It scores the image; for a video it scores the poster plus 3 frames from 20–80% of the clip, and the highest score counts.
+- Score ≥ `BlockThreshold` (0.9): **422** with `"code": "MEDIA_BLOCKED"`; the files are deleted.
+- Score ≥ `ReviewThreshold` (0.6): the post is published, and an automatic report (reporter `00000000-0000-0000-0000-000000000000`, reason Nudity, note `Otomatik denetim: nsfw=…`) puts it in the moderation queue.
+- If the model file is missing or fails, uploads are allowed and the error is logged.
+
+### **POST** `/api/posts/{postId}/report`
+- **Auth:** required. The reporter is taken from the JWT.
+- **Body:** `{ "reason": 0-5, "note": "optional, max 500" }`
+  - Reasons: 0 = Spam, 1 = Nudity/sexual, 2 = Violence, 3 = Harassment, 4 = Hate speech, 5 = Other.
+- **Response:** `{ "success": true, "message": "..." }`. Repeating a report is harmless.
+- **Errors:**
+  - 400 when reporting your own post or sending an invalid reason.
+  - 404 when the post does not exist.
+- **Auto-hide:** once 3 different users have pending reports on a post (`BusinessRules.Moderation.AutoHideReports`), the post is hidden from everyone until a moderator decides. Hidden posts do not appear in feeds, tags or leaderboards, and cannot be rated or commented on.
+
+### **GET** `/api/moderation/reports?page=1&pageSize=20`
+- **Auth:** moderator only. Moderators are the user ids listed in `Moderation:AdminUserIds`; everyone else gets 403.
+- Returns posts with pending reports, most-reported first. Each entry has `reportCount`, `reasons[]`, `notes[]`, `isHidden` and media URLs.
+
+### **POST** `/api/moderation/posts/{postId}/resolve`
+- **Auth:** moderator only.
+- **Body:** `{ "decision": 0 }` keeps the post: it is unhidden and its pending reports are closed. `{ "decision": 1 }` removes the post with the same soft delete as a normal deletion.

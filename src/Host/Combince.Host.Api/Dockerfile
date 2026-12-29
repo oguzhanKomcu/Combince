@@ -40,6 +40,11 @@ RUN dotnet restore "src/Host/Combince.Host.Api/Combince.Host.Api.csproj"
 # Copy the rest of the source code
 COPY . .
 
+# Görsel denetim modeli (git'te yok): indir ve doğrula; derleme ml/ altına kopyalar
+RUN mkdir -p models/nsfw && [ -f models/nsfw/nsfw-vit-int8.onnx ] || ( \
+    curl -fsSL -o models/nsfw/nsfw-vit-int8.onnx https://huggingface.co/onnx-community/nsfw_image_detection-ONNX/resolve/main/onnx/model_quantized.onnx && \
+    echo "d9afb1e057104e6cc8616d174f0f6a8b8b0389c839eea7d5efa4bdf1a77efd27  models/nsfw/nsfw-vit-int8.onnx" | sha256sum -c - )
+
 # Build Host API
 WORKDIR "/src/src/Host/Combince.Host.Api"
 RUN dotnet build "Combince.Host.Api.csproj" -c Debug -o /app/build

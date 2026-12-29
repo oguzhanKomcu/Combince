@@ -72,6 +72,15 @@ public static class BusinessRules
         public const int AvatarSize = 512;          // profil fotoğrafı kare, 512x512 WebP
     }
 
+    public static class Moderation
+    {
+        /// <summary>Bu kadar farklı kullanıcı şikayet edince gönderi incelenene kadar herkesten gizlenir.</summary>
+        public const int AutoHideReports = 3;
+        public const int ReportNoteMaxLength = 500;
+        /// <summary>İnceleme listesinde tek seferde gösterilen en fazla gönderi.</summary>
+        public const int QueueMaxPageSize = 50;
+    }
+
     public static class RateLimits
     {
         public const string Uploads = "uploads";     // 10 yükleme / 10 dk

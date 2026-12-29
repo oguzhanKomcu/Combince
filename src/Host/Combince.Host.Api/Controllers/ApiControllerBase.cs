@@ -31,7 +31,15 @@ public abstract class ApiControllerBase : ControllerBase
     {
         if (isSuccess) return value is null ? Ok() : Ok(value);
 
-        var code = statusCode == HttpStatusCode.OK ? HttpStatusCode.BadRequest : statusCode;
-        return StatusCode((int)code, new { statusCode = (int)code, message = error, detail = error });
+        var status = statusCode == HttpStatusCode.OK ? HttpStatusCode.BadRequest : statusCode;
+        return StatusCode((int)status, new { statusCode = (int)status, message = error, detail = error, code = ErrorCodeFor(error) });
     }
+
+    /// <summary>İstemcinin kendi dilinde göstermesi gereken bilinen hatalar için sabit kod (sunucu mesajları sadece Türkçe).</summary>
+    private static string? ErrorCodeFor(string? error) => error switch
+    {
+        Combince.Shared.Core.Moderation.ContentFilter.BlockedMessage => Combince.Shared.Core.Moderation.ContentFilter.ErrorCode,
+        Combince.Modules.Posts.Core.Abstractions.MediaModerationResult.BlockedMessage => Combince.Modules.Posts.Core.Abstractions.MediaModerationResult.ErrorCode,
+        _ => null
+    };
 }

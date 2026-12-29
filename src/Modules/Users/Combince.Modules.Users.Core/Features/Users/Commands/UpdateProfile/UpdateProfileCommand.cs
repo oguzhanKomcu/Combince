@@ -8,6 +8,7 @@ using Combince.Shared.Core.Contracts;
 using Combince.Shared.Core.Events.Modules.User;
 using Combince.Shared.Core.Extensions;
 using Combince.Shared.Core.Messaging;
+using Combince.Shared.Core.Moderation;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -26,11 +27,13 @@ public class UpdateProfileCommandValidator : AbstractValidator<UpdateProfileComm
     {
         RuleFor(x => x.FullName)
             .MaximumLength(BusinessRules.Users.FullNameMaxLength)
-            .WithMessage(messageProvider.GetMessage("ValidationMessages", "Users:FullNameMaxLength"));
+            .WithMessage(messageProvider.GetMessage("ValidationMessages", "Users:FullNameMaxLength"))
+            .Must(ContentFilter.IsClean).WithMessage(ContentFilter.BlockedMessage).WithErrorCode(ContentFilter.ErrorCode);
 
         RuleFor(x => x.Bio)
             .MaximumLength(BusinessRules.Users.BioMaxLength)
-            .WithMessage(messageProvider.GetMessage("ValidationMessages", "Users:BioMaxLength"));
+            .WithMessage(messageProvider.GetMessage("ValidationMessages", "Users:BioMaxLength"))
+            .Must(ContentFilter.IsClean).WithMessage(ContentFilter.BlockedMessage).WithErrorCode(ContentFilter.ErrorCode);
 
         When(x => x.Username != null, () =>
         {
@@ -41,6 +44,7 @@ public class UpdateProfileCommandValidator : AbstractValidator<UpdateProfileComm
                 .WithMessage(messageProvider.GetMessage("ValidationMessages", "Users:UsernameMaxLength"))
                 .Matches(@"^[a-zA-Z0-9_]+$")
                 .WithMessage(messageProvider.GetMessage("ValidationMessages", "Users:UsernameInvalidChars"))
+                .Must(ContentFilter.IsClean).WithMessage(ContentFilter.BlockedMessage).WithErrorCode(ContentFilter.ErrorCode)
                 .OverridePropertyName(nameof(UpdateProfileCommand.Username));
         });
     }

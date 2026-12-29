@@ -52,7 +52,13 @@ namespace Combince.Modules.Posts.Infrastructure.Migrations
                     b.Property<double?>("DurationSeconds")
                         .HasColumnType("float");
 
+                    b.Property<DateTime?>("HiddenAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsHidden")
                         .HasColumnType("bit");
 
                     b.Property<bool>("IsVideo")
@@ -105,6 +111,46 @@ namespace Combince.Modules.Posts.Infrastructure.Migrations
                         .HasDatabaseName("IX_Posts_Author");
 
                     b.ToTable("Posts", "posts");
+                });
+
+            modelBuilder.Entity("Combince.Modules.Posts.Core.Entities.PostReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("Decision")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ReporterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PostId", "ReporterId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PostReports_PostReporter");
+
+                    b.HasIndex("ResolvedAt", "PostId")
+                        .HasDatabaseName("IX_PostReports_Pending");
+
+                    b.ToTable("PostReports", "posts");
                 });
 
             modelBuilder.Entity("Combince.Modules.Posts.Core.Entities.PostTag", b =>
@@ -227,6 +273,15 @@ namespace Combince.Modules.Posts.Infrastructure.Migrations
                         .HasFilter("[ProcessedAt] IS NULL");
 
                     b.ToTable("OutboxMessages", "posts");
+                });
+
+            modelBuilder.Entity("Combince.Modules.Posts.Core.Entities.PostReport", b =>
+                {
+                    b.HasOne("Combince.Modules.Posts.Core.Entities.Post", null)
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Combince.Modules.Posts.Core.Entities.PostTag", b =>

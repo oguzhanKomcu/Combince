@@ -77,7 +77,9 @@ public class ExceptionHandlingMiddleware
             var validationErrorDetails = new ValidationErrorDetails(
                 context.Response.StatusCode,
                 "Validasyon hatası oluştu.",
-                errors
+                errors,
+                // İstemci bilinen hataları (ör. uygunsuz metin) bu koddan tanıyıp kendi dilinde gösterir
+                validationException.Errors.Select(e => e.ErrorCode).FirstOrDefault(c => c == Combince.Shared.Core.Moderation.ContentFilter.ErrorCode)
             );
 
             return context.Response.WriteAsync(validationErrorDetails.ToString());

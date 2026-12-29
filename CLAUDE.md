@@ -31,6 +31,12 @@ Fotpu (genel amaçlı fotoğraf/video sosyal uygulaması) için .NET 10 modüler
 
 ## Çalıştırma (lokal)
 
+İlk kurulumda görsel denetim modelini indir (87 MB, git'te yok; yoksa denetim kapalı çalışır ve `NsfwClassifierTests` düşer):
+
+```powershell
+powershell -File models/download-models.ps1
+```
+
 ```powershell
 $env:ASPNETCORE_URLS = 'http://localhost:5041'
 $env:Media__PublicBaseUrl = 'http://localhost:5041'   # cihazlar adb reverse tcp:5041 ile ulaşır

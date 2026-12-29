@@ -3,6 +3,7 @@ using Combince.Modules.Posts.Core.Entities;
 using Combince.Modules.Posts.Core.Features.Posts.Commands;
 using Combince.Modules.Posts.Core.Features.Posts.Commands.DeletePost;
 using Combince.Modules.Posts.Core.Features.Posts.Commands.UpdatePost;
+using Combince.Modules.Posts.Core.Features.Moderation;
 using Combince.Modules.Posts.Core.Features.Queries.GetPosts;
 using Combince.Modules.Posts.Core.Features.Queries.Leaderboard;
 using Combince.Modules.Posts.Core.Features.Themes;
@@ -157,6 +158,19 @@ public class PostsController : ApiControllerBase
     public async Task<IActionResult> DeletePost([FromRoute] Guid postId, CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(new DeletePostCommand(postId, RequiredUserId), cancellationToken);
+        return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
+    }
+
+    /// <summary>
+    /// Gönderiyi şikayet eder. Sebep: 0=Spam, 1=Çıplaklık/cinsel içerik, 2=Şiddet, 3=Taciz/zorbalık, 4=Nefret söylemi, 5=Diğer.
+    /// Aynı kişi tekrar şikayet ederse hata dönmez. Yeterince farklı kişi şikayet edince gönderi incelemeye kadar gizlenir.
+    /// </summary>
+    [Authorize]
+    [HttpPost("{postId:guid}/report")]
+    [EnableRateLimiting(BusinessRules.RateLimits.Writes)]
+    public async Task<IActionResult> ReportPost([FromRoute] Guid postId, [FromBody] ReportPostRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new ReportPostCommand(postId, RequiredUserId, request.Reason, request.Note), cancellationToken);
         return Respond(result.IsSuccess, result.Value, result.Error, result.StatusCode);
     }
 }
