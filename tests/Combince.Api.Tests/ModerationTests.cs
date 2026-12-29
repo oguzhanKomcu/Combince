@@ -28,6 +28,17 @@ public class ContentFilterTests
     [InlineData("FUCKING great")]
     [InlineData("fuuuuck")]
     [InlineData("you are a b1tch")]
+    [InlineData("mk cocuguu")]
+    [InlineData("MKK")]
+    [InlineData("sg lan")]
+    [InlineData("siktiğimin")]
+    [InlineData("oç")]
+    [InlineData("du bist ein Arschloch")]
+    [InlineData("hijo de puta")]
+    [InlineData("putain de merde")]
+    [InlineData("vaffanculo")]
+    [InlineData("сука блять")]
+    [InlineData("пиздец")]
     public void Blocks_profanity_and_common_evasions(string text)
     {
         Assert.False(ContentFilter.IsClean(text), $"Yakalanmadı: {text}");
@@ -44,6 +55,12 @@ public class ContentFilterTests
     [InlineData("#sokaktan #gunbatimi #istanbul")]
     [InlineData("Scunthorpe ve Essex gezisi")]
     [InlineData("Picnic zamanı, pikachu")]
+    [InlineData("Sıktı beni bu trafik, mkm arası yürüdüm")]
+    [InlineData("Taşköprü ve Taşkent")]
+    [InlineData("Fickle weather in Puttalam, Sri Lanka")]
+    [InlineData("Привет из Москвы, хороший день")]
+    [InlineData("Bonjour de Paris, très beau")]
+    [InlineData("Bugün hava 0C, kullanıcı u80c9a1f")]
     public void Lets_normal_text_through(string text)
     {
         Assert.True(ContentFilter.IsClean(text), $"Yanlış alarm: {text} -> {ContentFilter.FindBlockedTerm(text)}");

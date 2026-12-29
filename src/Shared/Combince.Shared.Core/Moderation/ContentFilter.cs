@@ -23,7 +23,8 @@ public static class ContentFilter
     private static readonly string[] ExactWords =
     {
         // Türkçe
-        "amk", "amq", "aq", "amcık", "amcik", "amına", "amina", "amını", "amini",
+        // Kısaltmalar: "mk"/"mq" = amk, "sg" = siktir git ("oc" yok: "0C" gibi masum metinler takılırdı)
+        "amk", "amq", "aq", "mk", "mq", "sg", "sktr", "amcık", "amcik", "amına", "amina", "amını", "amini",
         "sik", "sikik", "sikim", "sikiyim", "sikeyim", "sikerim", "siker", "sikem", "sikiş", "sikis",
         "göt", "götü", "götün", "götünü", "götlek", "oç", "piç",
         "ibne", "gavat", "puşt", "pust", "yarak", "yarrak", "yarram", "yarağım", "yaragim",
@@ -31,7 +32,15 @@ public static class ContentFilter
         "yavşak", "yavsak", "şerefsiz", "serefsiz",
         // İngilizce
         "fuck", "fck", "fuk", "shit", "bitch", "cunt", "asshole", "whore", "slut", "fag", "faggot",
-        "nigger", "nigga", "motherfucker", "porn", "porno"
+        "nigger", "nigga", "motherfucker", "porn", "porno",
+        // Diğer yaygın diller (en sık kullanılanlar): Almanca, İspanyolca, Fransızca, İtalyanca, Portekizce, Rusça, Arapça
+        "scheiße", "scheisse", "arschloch", "hurensohn", "fotze", "wichser", "fick", "ficken", "fickt",
+        "puta", "puto", "putas", "mierda", "pendejo", "cabrón", "cabron", "joder",
+        "merde", "putain", "pute", "connard", "connasse", "salope", "enculé", "encule",
+        "cazzo", "vaffanculo", "stronzo", "puttana", "troia",
+        "caralho", "buceta", "foda", "fodase", "merda",
+        "сука", "бля", "блять", "хуй", "пизда", "мудак", "blyat", "cyka",
+        "شرموطة", "sharmouta", "sharmota"
     };
 
     // Kelime bunlarla başlarsa engellenir (Türkçe ekler: "siktirgit", "orospuçocuğu", "fucking")
@@ -39,9 +48,11 @@ public static class ContentFilter
     {
         "orospu", "orosbu", "siktir", "sikiş", "sikis", "sikeyim", "sikerim", "amına", "amina", "amınak",
         "aminak", "amcık", "amcik", "amk", "yarrağ", "yarrak", "pezevenk", "kahpe", "kaltak", "fahişe",
-        "fahise", "dalyarak", "yavşak", "yavsak", "götveren", "ibne", "puşt", "piç", "şerefsiz", "serefsiz",
+        "fahise", "dalyarak", "yavşak", "yavsak", "götveren", "ibne", "puşt", "piç", "sikti", "skerim", "skeyim", "avradını", "avradini", "kancık", "kancik", "sürtük", "surtuk", "taşak", "tasak", "şerefsiz", "serefsiz",
         "fuck", "motherfuck", "shit", "bitch", "cunt", "asshole", "whore", "slut", "faggot", "nigger",
-        "nigga", "porn"
+        "nigga", "porn",
+        "hurensohn", "arschloch", "hijodeputa", "vaffancul", "enculé", "encule",
+        "бляд", "блят", "хуе", "хуё", "пизд", "ебан", "ёбан", "ебат", "ебал", "pizd"
     };
 
     private static readonly HashSet<string> ExactSet = new(ExactWords, StringComparer.Ordinal);
